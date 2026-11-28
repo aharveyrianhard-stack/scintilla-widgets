@@ -17,11 +17,18 @@ test("the card page and all fifteen box copies split the body into paragraphs", 
   }
 });
 
-test("paras: an empty line starts a paragraph, a single line break stays, text is escaped", () => {
+test("paras: an empty line starts a paragraph, a single line break stays, text is escaped, bare https addresses are links", () => {
   const s = read("../notify/card.html");
   const esc = eval(s.match(/const esc = (\(s\) => [^\n]+);/)[1]);
+  const linkify = eval(s.match(/const linkify = (\(t\) => [^\n]+);/)[1]);
   const paras = eval(s.match(/const paras = (\(s\) => [^\n]+);/)[1]);
   assert.equal(paras("One.\n\nTwo\nlines.\n \nThree <b>."), "<p>One.</p><p>Two<br>lines.</p><p>Three &lt;b&gt;.</p>");
   assert.equal(paras(null), ""); assert.equal(paras(""), "");
+  // 28 Nov 13:45: saved posts end with "Post: https://x.com/..." and carry no url, so the address must be tappable on this page
+  assert.equal(paras("For us: watch Monday.\n\nPost: https://x.com/BurggrabenH/status/123."),
+    '<p>For us: watch Monday.</p><p>Post: <a href="https://x.com/BurggrabenH/status/123" rel="noopener">https://x.com/BurggrabenH/status/123</a>.</p>');
+  assert.equal(linkify('see "https://a.example/c?d=1&e=2" (https://b.example/x)'),
+    'see &quot;<a href="https://a.example/c?d=1&amp;e=2" rel="noopener">https://a.example/c?d=1&amp;e=2</a>&quot; (<a href="https://b.example/x" rel="noopener">https://b.example/x</a>)');
+  assert.equal(linkify("javascript:alert(1) http://plain.example <script>"), "javascript:alert(1) http://plain.example &lt;script&gt;", "only https becomes a link");
   void esc;
 });
