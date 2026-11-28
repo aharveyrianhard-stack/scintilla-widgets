@@ -22,11 +22,14 @@ const SB = "https://wadinxqplrggagkvrdag.supabase.co", ANON = "eyJhbGciOiJIUzI1N
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ago = (iso) => { const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d"; };
 const LIST = '<a class="all" href="/notify/b/urth/">Urth & system</a>';
+/* 28 Nov (Alan: "I click in and then I can see more detail."): the whole body, paragraph by paragraph (an empty line starts a new one, a single
+   line break stays a line break). It used to be one <p>, so the paragraphs ran together. */
+const paras = (s) => String(s == null ? "" : s).replace(/\r\n?/g, "\n").split(/\n[ \t]*\n/).map((t) => t.trim()).filter(Boolean).map((t) => "<p>" + esc(t).replace(/\n/g, "<br>") + "</p>").join("");
 /* the same top line as the Mac card: name, the day's move, where it came from and how old */
 function who(x) { const volume = x.source === "Volume Pulse" || /^(scintilla\s*·\s*)?volume\b/i.test(x.title); return x.kind === "urth" ? "URTH" : x.kind === "system" ? "THIS MAC" : volume ? "VOLUME" : x.ticker || (x.level >= 3 ? "SCINTILLA" : "MARKET"); }
 function paint(x) {
   const pct = x.pct != null ? '<span class="' + (x.pct >= 0 ? "up" : "dn") + '">' + (x.pct >= 0 ? "+" : "") + Number(x.pct).toFixed(1) + "%</span>" : "";
-  el.innerHTML = '<div class="top"><span class="who">' + esc(who(x)) + "</span>" + pct + "<span>" + esc([x.source, ago(x.at)].filter(Boolean).join(" · ")) + "</span></div><h1>" + esc(x.title) + "</h1>" + (x.body ? "<p>" + esc(x.body) + "</p>" : "") + (x.summary ? '<p class="dim">' + esc(x.summary) + "</p>" : "") + (x.url ? '<a class="go" href="' + esc(x.url) + '">Open the story</a>' : "") + LIST;
+  el.innerHTML = '<div class="top"><span class="who">' + esc(who(x)) + "</span>" + pct + "<span>" + esc([x.source, ago(x.at)].filter(Boolean).join(" · ")) + "</span></div><h1>" + esc(x.title) + "</h1>" + paras(x.body) + (x.summary ? '<p class="dim">' + esc(x.summary) + "</p>" : "") + (x.url ? '<a class="go" href="' + esc(x.url) + '">Open the story</a>' : "") + LIST;
 }
 (async () => {
   try {
