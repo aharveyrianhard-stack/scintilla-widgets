@@ -8,39 +8,75 @@
 <meta name="theme-color" content="#0A0A0F">
 <link rel="apple-touch-icon" href="/phone/icon.png"><link rel="manifest" href="/phone/manifest.webmanifest">
 <title>Station · phone</title>
-<!-- W12 (23 Oct 2026). Alan: "I need another one for the phone. And I think that the simplest way to do that one is the context lenses only …
-     That I can change the time frame of the bars on … So the volume thing applies in all of them. And the YouTube in all of them. The Twitter
-     is not going to work on mobile, so let's not even bother."
-     THE PHONE STATION: one column, no X, three fixed blocks - the lenses (lens-v1, RADAR and MACRO together, MINE a chip, the TF chips, touch
-     sizes), the volume panel (volume-v1: the graph, the icon badges, the countdown), YouTube (the video shell stacked: the player at 16:9 across
-     the width, the feed under it). Every block a fixed share of the screen: nothing moves when a video plays, a feed reload never touches the
-     player (the shell repaints #grid only). Add to Home Screen: standalone, black status bar, the Station icon. iPhone 390x844 and 430x932
-     measured. The shells read what they read on the wall (the chart API, the Hub mirror, the volume feed); this page reads nothing itself. -->
+<!-- 28 Nov 2026 (coordinator) - THE PHONE STATION, REDONE. Alan: "my phone station is pretty bad. We don't really use those context lenses anymore
+     we have a better set up with TradingView now ... phone station context lenses gone gives space for rebalancing. I can't really see and scroll
+     the grid of videos. So like I need that. Top left rvol and such the stuff in the floating bubble. Top right grid. Lower half video."
+     ONE SCREEN, nothing scrolls the page, fixed shares (as W12C asked on 23 Oct):
+       - a slim head (the "full station" link);
+       - the top 64 % of the rest: on the LEFT his floating bubble's readings - the research session's own live volume meter (meter.js from
+         volume-pulse-pied.vercel.app, the pill he floats), stood up as a tall card: VOL PACE (the multiple, its tube and its line), trade size,
+         2-minute flow, breadth, the three ratio lights, the time, VIX, VIX / VIX3M with its line, Fear & Greed. Its data comes through this
+         site (/vp/api/* -> volume-pulse-pied.vercel.app/api/*, vercel.json): two of its feeds do not allow other sites to read them;
+         on the RIGHT the video feed, one whole thumbnail per row, scrolling inside itself;
+       - then the video bar and the player across the full width, at the bottom (16:9 is as tall as a video can be at the phone's width,
+         so the two boxes above get the rest instead of black bars).
+     The video pane is one frame (scintilla-video-v1 ?quad=1): its top-left box is empty and the meter sits over it, both at the same two
+     shares (qtop 64, qleft 50). The context lenses and the big volume graph are gone from the phone; the wall and the iPad keep theirs. -->
 <style>
-:root{ --bg:#0A0A0F; --panel2:#0F0F17; --line:#1A1A2A; --ink:#F2F2F8; --mute:#6E6E80; --crk:#00D4FF; --mono:"SF Mono","JetBrains Mono",ui-monospace,Menlo,monospace; }
-/* W12C (Alan, 23 Oct ~18:35 ET on the live phone: "Nice. But it forces me to scroll. All on one screen. Context lenses take one row. YouTube visible
-   … The idea is YouTube visible with the rest bro."): ONE SCREEN, nothing scrolls the page - the window's height in fixed shares: a slim head
-   (the "full station" link), the lenses as ONE running row with their one chip bar (22 %), the volume panel (26 %), YouTube (the rest, ~48 %:
-   the shell's bar, the player at 16:9 across the width, the feed strip under it scrolling inside itself). The same shares at 390x844 and 430x932
-   (Home Screen) and at 390x664 / 430x740 (Safari with its bars); no breakpoint reorders anything. */
+:root{ --bg:#0A0A0F; --panel2:#0F0F17; --line:#1A1A2A; --ink:#F2F2F8; --mute:#6E6E80; --crk:#00D4FF; --mono:"SF Mono","JetBrains Mono",ui-monospace,Menlo,monospace;
+  --q-top:64%; --q-left:50%; }
 html,body{ margin:0; height:100%; background:var(--bg); color:var(--ink); font:12px var(--mono); overflow:hidden; overscroll-behavior:none; }
-body{ display:grid; grid-template-rows:auto 22fr 26fr 48fr; height:var(--screen-h, 100vh); padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing:border-box; }
+body{ display:grid; grid-template-rows:auto minmax(0,1fr); height:var(--screen-h, 100vh); padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing:border-box; }
 #head{ display:flex; align-items:center; gap:10px; padding:3px 10px; border-bottom:1px solid var(--line); background:var(--panel2); min-height:22px; }
 #head .k{ color:var(--crk); font-size:8.5px; letter-spacing:.2em; text-transform:uppercase; margin-right:auto; }
 #head a{ color:var(--mute); font-size:8.5px; letter-spacing:.14em; text-transform:uppercase; text-decoration:none; padding:4px 0 4px 10px; }
-section{ position:relative; min-height:0; border-bottom:1px solid var(--line); }
-section iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--bg); display:block; }
-#video{ border-bottom:0; }
+#main{ position:relative; min-height:0; }
+#main > iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--bg); display:block; }
+/* the floating bubble's readings, over the video pane's empty top-left box */
+#meter{ position:absolute; left:0; top:0; width:var(--q-left); height:var(--q-top); z-index:1; box-sizing:border-box; padding:6px; background:var(--bg);
+  overflow:hidden; container-type:size; }
+#m{ height:100%; }
+#m > .wait{ height:100%; display:flex; align-items:center; justify-content:center; color:var(--mute); font-size:9px; letter-spacing:.16em; text-transform:uppercase; }
+/* the research session's pill (its own CSS, injected by meter.js), stood up as a card: every piece placed by its own class */
+#meter .vm{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:10px; row-gap:9px; align-items:start; align-content:start;
+  grid-template-areas:"cap cap" "num num" "pace pace" "sz fl" "br tm" "hl hl" "vl vx" "vix vix" "fg ."; width:100%; height:100%; box-sizing:border-box;
+  padding:12px 12px 10px; border-radius:16px; font-size:15px; }
+#meter .vm > *{ min-width:0 !important; margin:0 !important; }
+#meter .vm-tube{ grid-area:num; justify-self:start; align-self:center; width:10px; height:40px; }
+#meter .vm-tube + .vm-lab{ grid-area:cap; font-size:10.5px; }
+#meter .vm-num{ grid-area:num; justify-self:start; padding-left:20px; font-size:40px; line-height:1.05; }
+#meter .vm > svg{ width:100% !important; height:42px; }
+#meter .vm > svg:nth-of-type(1){ grid-area:pace; }
+#meter .vm > svg:nth-of-type(2){ grid-area:vix; height:34px; }
+#meter .vm-sz{ grid-area:sz; } #meter .vm-fl{ grid-area:fl; } #meter .vm-br{ grid-area:br; } #meter .vm-lab:has(> .vm-t){ grid-area:tm; }
+#meter .vm-hl{ grid-area:hl; font-size:12px; line-height:17px; gap:2px; }
+#meter .vm-vl{ grid-area:vl; } #meter .vm-vx{ grid-area:vx; } #meter .vm-fg{ grid-area:fg; }
+#meter .vm-lab{ font-size:10px; line-height:1.3; letter-spacing:.08em; overflow:hidden; text-overflow:ellipsis; }
+#meter .vm-lab b{ font-size:16px; letter-spacing:0; white-space:nowrap; }
+#meter .vm-hl div{ overflow:hidden; text-overflow:ellipsis; }
+#meter .vm-lab .vm-t{ font-size:12.5px; white-space:normal; line-height:1.2; }   /* the time ("post last 16:55") wraps instead of being cut */
+/* a short card (Safari's bars, a smaller iPhone): the same pieces, closer together */
+@container (max-height:470px){ #meter .vm{ row-gap:5px; padding:9px 10px 8px; } #meter .vm-num{ font-size:32px; } #meter .vm > svg{ height:30px; }
+  #meter .vm > svg:nth-of-type(2){ height:24px; } #meter .vm-hl{ line-height:14px; font-size:11px; } #meter .vm-lab b{ font-size:14px; } }
+@container (max-height:380px){ #meter .vm{ row-gap:3px; } #meter .vm-num{ font-size:26px; } #meter .vm > svg{ height:22px; } #meter .vm > svg:nth-of-type(2){ display:none; } }
 </style>
 </head>
 <body>
 <div id="head"><span class="k">Station · phone</span><a href="/ipad/" title="the iPad / desktop Station (no X)">full station ›</a></div>
-<section id="lenses" aria-label="Context lenses"><iframe src="/station-shells/lens-v1/?shell=v1&mode=tape&rows=1&touch=1&view=phone" title="context lenses: one running row - RADAR then MACRO - the set and timeframe chips above" loading="eager"></iframe></section>
-<section id="volume" aria-label="Volume"><iframe src="/station-shells/volume-v1/?shell=v1&touch=1&view=phone" title="the market's volume: the graph, the icon badges, the countdown" loading="eager"></iframe></section>
-<section id="video" aria-label="YouTube"><iframe src="/station-shells/scintilla-video-v1/?shell=v1&feed=scintilla&cols=2&stack=1&view=phone" title="YouTube: the player, the feed under it" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="eager"></iframe></section>
+<main id="main">
+  <iframe src="/station-shells/scintilla-video-v1/?shell=v1&feed=scintilla&cols=1&quad=1&qtop=64&qleft=50&view=phone" title="YouTube: the feed top right, the player across the bottom" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="eager"></iframe>
+  <section id="meter" aria-label="Market volume: the floating bubble's readings"><div id="m"><div class="wait">volume…</div></div></section>
+</main>
 <script>
 /* the window's height, as the phone reports it (the address bar's own height taken out on iOS) */
 (() => { const fit = () => { document.documentElement.style.setProperty("--screen-h", innerHeight + "px"); }; fit(); addEventListener("resize", fit); })();
+</script>
+<script src="https://volume-pulse-pied.vercel.app/meter.js"></script>
+<script>
+/* the research session's meter, the same pill he floats, reading its feeds through this site (/vp/api/*); a tap opens its full page */
+if (window.VolumeMeter) VolumeMeter(document.getElementById("m"), { api: "/vp/api/heartbeat", float: false,
+  onOpen: () => window.open("https://volume-pulse-pied.vercel.app/", "_blank") });
+else document.querySelector("#m .wait").textContent = "volume meter unavailable";
 </script>
 </body>
 </html>

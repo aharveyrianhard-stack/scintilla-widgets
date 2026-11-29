@@ -261,6 +261,20 @@ body.stack #grid .card.on{ outline:1px solid var(--crk); outline-offset:-1px; }
 body.stack:not(.playing) #idleNote{ display:flex; font-size:11px; }
 body.stack:not(.playing) #video iframe{ visibility:hidden; }
 body.stack .card{ min-height:44px; }
+/* 28 Nov 2026 (coordinator): THE PHONE, NEW - ?quad=1. Alan: "We don't really use those context lenses anymore ... I can't really see and scroll the
+   grid of videos ... Top left rvol and such the stuff in the floating bubble. Top right grid. Lower half video." The pane fills the phone under the
+   page's head. Its top --q-top is two boxes: the LEFT one (--q-left wide) stays empty - the phone page puts the volume meter over it - and the
+   RIGHT one is the feed, one whole thumbnail per row, scrolling inside itself. Then the bar across, then the player across the bottom.
+   Fixed shares, as on the wall: nothing moves when a video plays; a feed refresh repaints #grid only. */
+body.quad{ display:grid; grid-template-columns:var(--q-left,50%) minmax(0,1fr); grid-template-rows:var(--q-top,64%) auto minmax(0,1fr); }
+body.quad > #grid{ grid-column:2; grid-row:1; display:grid; overflow-y:auto; grid-auto-rows:max-content; border-left:1px solid var(--line); }
+body.quad > #bar{ grid-column:1 / -1; grid-row:2; border-top:1px solid var(--line); }
+body.quad > #stage{ grid-column:1 / -1; grid-row:3; display:flex; min-width:0; }
+body.quad > :not(#bar):not(#grid):not(#stage){ grid-column:1 / -1; }
+body.quad #grid .card.on{ outline:1px solid var(--crk); outline-offset:-1px; }
+body.quad:not(.playing) #idleNote{ display:flex; font-size:11px; }
+body.quad:not(.playing) #video iframe{ visibility:hidden; }
+body.quad .thumb{ flex:none; }
 #video{ flex:1 1 0; min-height:0; position:relative; background:#000; }
 #video iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; display:block; }
 #transport{ display:none; flex:1 1 0; min-width:0; align-items:center; justify-content:flex-end; gap:4px;
@@ -503,8 +517,13 @@ let BESIDE = QS.get("beside") === "1", BESIDE_COL = Math.max(120, Math.round(Num
 /* W10: the permanent feed column (the grid on the left, the player the rest, always) */
 let FIXED = QS.get("fixed") === "1";
 const STACK = QS.get("stack") === "1";   /* W12: the phone's one column */
+/* 28 Nov: the phone's new layout (?quad=1): the feed top right, the player across the bottom; qtop = the top boxes' share of the height, qleft = the
+   empty left box's share of the width (the phone page's volume meter sits over it) */
+const QUAD = QS.get("quad") === "1";
+const QTOP = Math.max(30, Math.min(80, Number(QS.get("qtop")) || 64)), QLEFT = Math.max(25, Math.min(75, Number(QS.get("qleft")) || 50));
+if (QUAD) { const n = document.getElementById("idleNote"); if (n) n.textContent = "tap a title above to play it here"; }
 if (STACK) { const n = document.getElementById("idleNote"); if (n) n.textContent = "tap a title below to play it here"; }   /* W12B: the feed is under the player there */
-function paintBeside() { document.body.classList.toggle("stack", STACK); document.body.classList.toggle("beside", BESIDE && !FIXED && !STACK); document.body.classList.toggle("fixed", FIXED && !STACK); document.body.style.setProperty("--beside-col", BESIDE_COL + "px"); }
+function paintBeside() { document.body.classList.toggle("quad", QUAD); document.body.classList.toggle("stack", STACK && !QUAD); document.body.classList.toggle("beside", BESIDE && !FIXED && !STACK && !QUAD); document.body.classList.toggle("fixed", FIXED && !STACK && !QUAD); document.body.style.setProperty("--beside-col", BESIDE_COL + "px"); if (QUAD) { document.body.style.setProperty("--q-top", QTOP + "%"); document.body.style.setProperty("--q-left", QLEFT + "%"); } }
 /* W1B: the deck is told when a video starts and stops here, so the WIDGETS wall can give the playing picture its full size */
 function tellPlaying() { if (!EMBEDDED) return; try { parent.postMessage({ sc: "video-playing", on: document.body.classList.contains("playing"), feed: FEED }, location.origin); } catch (_) {} }
 /* 19 Nov 2026: "playing" above means a video is IN the player - a cued one too. The page around this player reads what the player is
@@ -512,7 +531,7 @@ function tellPlaying() { if (!EMBEDDED) return; try { parent.postMessage({ sc: "
    and data-sc-float (1 while the video plays in its own window), so it can update itself while a video only sits cued. */
 document.body.dataset.scShell = "2";
 function markPlayer(state) { if (state == null) delete document.body.dataset.scPlay; else document.body.dataset.scPlay = String(state); }
-const besideNow = () => FIXED || (BESIDE && document.body.classList.contains("playing"));
+const besideNow = () => !QUAD && (FIXED || (BESIDE && document.body.classList.contains("playing")));   /* 28 Nov: the phone's quad layout has its own fixed column */
 
 /* Personal is its own subscribed feed.  SCINTILLA is its subscriptions too (Y7, 19 Oct 2026).
    Alan: "I want to remove the search queries of the YouTube thing. At least on the station … on

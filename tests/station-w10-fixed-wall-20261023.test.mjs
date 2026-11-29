@@ -17,8 +17,8 @@ test("W10 · the grid is a permanent feed: a fixed column on the left, the playe
   assert.match(s, /body\.fixed > #grid\{ grid-column:1; grid-row:2; display:grid; border-right:1px solid var\(--line\); \}/, "the grid always shown, on the left");
   assert.match(s, /body\.fixed > #stage\{ grid-column:2; grid-row:2; display:flex; min-width:0; \}/, "the player always there");
   assert.match(s, /body\.fixed:not\(\.playing\) #idleNote\{ display:flex; \}/, "one line until a video is tapped");
-  assert.match(fn(s, "paintBeside"), /classList\.toggle\("fixed", FIXED && !STACK\)/   /* W12: the phone's one column is STACK */);
-  assert.match(s, /const besideNow = \(\) => FIXED \|\| \(BESIDE && document\.body\.classList\.contains\("playing"\)\);/, "the column counts its own width always");
+  assert.match(fn(s, "paintBeside"), /classList\.toggle\("fixed", FIXED && !STACK && !QUAD\)/   /* W12: the phone's one column is STACK; 28 Nov: the phone's quad layout */);
+  assert.match(s, /const besideNow = \(\) => !QUAD && \(FIXED \|\| \(BESIDE && document\.body\.classList\.contains\("playing"\)\)\);/, "the column counts its own width always (not in the phone's quad layout, 28 Nov)");
   /* the refresh touches #grid only; the player is in #stage */
   assert.match(fn(s, "paint"), /grid\.innerHTML = rows\.map\(cardHTML\)\.join\(""\);/); assert.doesNotMatch(fn(s, "paint"), /stage|YT_PLAYER|#video/, "a repaint of the grid never touches the player");
   assert.match(deck, /"\?shell=v1&feed=scintilla&cols=2" \+ \(widgetsOn\(\) \? "&beside=1&fixed=1" : ""\)/, "the WIDGETS wall mounts the pane fixed");

@@ -108,6 +108,10 @@ so a bare `/deck` reopens the last scene/cohort/page.
 `/status` is not a route in this repository. `vercel.json` rewrites it to the `orgstatus`
 Supabase function.
 
+`/vp/api/*` is not a route in this repository either. `vercel.json` rewrites it to the research session's Volume Pulse API
+(volume-pulse-pied.vercel.app/api/*) so the phone Station's volume meter - his floating bubble's own `meter.js` - reads its feeds from
+this origin: two of them (`live`, `feargreed`) do not allow other sites to read them (28 Nov 2026).
+
 ## Visuals lab
 
 `/visuals` and its twelve sub-routes — `/visuals/archive`, `/visuals/bench`, `/visuals/gallery`,
