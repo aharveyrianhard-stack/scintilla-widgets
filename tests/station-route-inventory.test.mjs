@@ -236,13 +236,16 @@ test("the deploy config carries exactly the documented Hub entry — and nothing
      pushed fix is Hub-visible on next load with no CDN staleness. Browser receipt:
      browser-proof/proofs/hub-entry.mjs boots the deck AT the hub origin under these rules. */
   const cfg = JSON.parse(fs.readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
-  assert.equal(cfg.rewrites.length, 2, "exactly two rewrites — a third would be undocumented routing");
+  assert.equal(cfg.rewrites.length, 3, "exactly three rewrites — a fourth would be undocumented routing (the third, 28 Nov: the phone's volume meter feeds)");
   const hub = cfg.rewrites[0];
   assert.equal(hub.source, "/", "the hub rewrite claims ONLY the root path");
   assert.deepEqual(hub.has, [{ type: "host", value: "station.scintillahub.ai" }]);
   assert.equal(hub.destination, "/deck/");
   assert.equal(cfg.rewrites[1].source, "/status");
   assert.match(cfg.rewrites[1].destination, /^https:\/\/wadinxqplrggagkvrdag\.supabase\.co\/functions\/v1\/orgstatus$/);
+  assert.equal(cfg.rewrites[2].source, "/vp/api/:path*");
+  assert.equal(cfg.rewrites[2].destination, "https://volume-pulse-pied.vercel.app/api/:path*", "the research session's Volume Pulse API, read-only GETs (STATION_ROUTES.md)");
+  assert.match(inventory, /`\/vp\/api\/\*` is not a route in this repository either\. `vercel\.json` rewrites it/);
   const headers = Object.fromEntries(cfg.headers[0].headers.map((h) => [h.key, h.value]));
   assert.equal(cfg.headers[0].source, "/(.*)", "the cache rule covers every path");
   assert.equal(headers["Cache-Control"], "no-store, max-age=0, must-revalidate");

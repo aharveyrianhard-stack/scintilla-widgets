@@ -68,16 +68,15 @@ test("W12 · the volume panel is its graph; everything else small icon badges; n
   assert.match(vol, /@media \(prefers-reduced-motion: reduce\)\{ #dot, \.beat-ring, \.beat-core\{ animation:none; \} #count\.flash \.mmss, #count\.last \.mmss, \.ib\.pulse, #now\.pulse #num\{ animation:none; \} \}/);
 });
 
-test("W12 · the phone Station: one column, no X - the lenses, the volume panel, YouTube stacked; fixed shares; Add to Home Screen ready", () => {
+test("W12 · the phone Station: one screen, no X; Add to Home Screen ready (its layout since 28 Nov: tests/station-phone-quad-20261128.test.mjs)", () => {
   assert.match(phone, /<meta name="apple-mobile-web-app-capable" content="yes">/); assert.match(phone, /<link rel="apple-touch-icon" href="\/phone\/icon\.png">/); assert.match(phone, /<link rel="manifest" href="\/phone\/manifest\.webmanifest">/); assert.match(phone, /viewport-fit=cover/);
   assert.match(phone, /<title>Station · phone<\/title>/);
-  assert.match(phone, /<section id="lenses"[^>]*><iframe src="\/station-shells\/lens-v1\/\?shell=v1&mode=tape&rows=1&touch=1&view=phone"/, "W12C: one running row - RADAR then MACRO");
-  assert.match(phone, /<section id="volume"[^>]*><iframe src="\/station-shells\/volume-v1\/\?shell=v1&touch=1&view=phone"/);
-  assert.match(phone, /<section id="video"[^>]*><iframe src="\/station-shells\/scintilla-video-v1\/\?shell=v1&feed=scintilla&cols=2&stack=1&view=phone"/);
+  /* 28 Nov (Alan: "We don't really use those context lenses anymore"): the lenses and the volume graph left the phone; the wall and the iPad keep them */
+  assert.doesNotMatch(phone, /lens-v1|volume-v1/, "no context lenses, no volume graph on the phone");
   assert.doesNotMatch(phone, /pane-x|x-bridge|\/x\//, "no X on the phone");
   /* W12C (Alan: "All on one screen … YouTube visible with the rest"): one screen, nothing scrolls the page - the window's height in fixed shares */
   assert.match(phone, /html,body\{ margin:0; height:100%;[^}]*overflow:hidden;/, "the page never scrolls");
-  assert.match(phone, /body\{ display:grid; grid-template-rows:auto 22fr 26fr 48fr; height:var\(--screen-h, 100vh\);/, "the head, the lenses 22, the volume 26, YouTube 48 - fixed shares of the window");
+  assert.match(phone, /body\{ display:grid; grid-template-rows:auto minmax\(0,1fr\); height:var\(--screen-h, 100vh\);/, "the head, then everything else - fixed shares inside it (28 Nov)");
   assert.doesNotMatch(phone, /id="first"|#video\{ height:calc|--vol-h/, "no first screen with YouTube under it any more");
   assert.match(phone, /document\.documentElement\.style\.setProperty\("--screen-h", innerHeight \+ "px"\)/, "the window's own height on iOS");
   /* the lens shell's phone bar: one row, the set's first cell marked clear of the ticker */
@@ -93,7 +92,7 @@ test("W12 · the phone Station: one column, no X - the lenses, the volume panel,
   assert.match(s, /body\.stack\{ display:grid; grid-template-columns:minmax\(0,1fr\); grid-template-rows:auto auto minmax\(0,1fr\); \}/);
   assert.match(s, /body\.stack > #stage\{ grid-row:2; display:flex; min-width:0; aspect-ratio:16 \/ 9; \}/, "the player's place is fixed, playing or not");
   assert.match(s, /body\.stack > #grid\{ grid-row:3; display:grid; overflow-y:auto;/, "the feed under it, scrolling");
-  assert.match(fn(s, "paintBeside"), /classList\.toggle\("stack", STACK\)/);
+  assert.match(fn(s, "paintBeside"), /classList\.toggle\("stack", STACK && !QUAD\)/, "the stack (the 23 Oct phone column) stays for any page that asks; the quad layout wins over it");
   assert.match(s, /if \(STACK\) \{ const n = document\.getElementById\("idleNote"\); if \(n\) n\.textContent = "tap a title below to play it here"; \}/, "W12B: the feed is under the player there");
   /* W12B: the volume badges one row everywhere, the least important dropping on a narrow panel; the lens tape's chips on top for touch */
   assert.match(vol, /#icons\{ display:flex; flex-wrap:nowrap; gap:4px; flex:none; overflow-x:auto; overflow-y:hidden; scrollbar-width:none;/); assert.match(vol, /body\.narrow #iDay, body\.narrow #bHour\{ display:none; \}/);
