@@ -84,6 +84,17 @@ body{ display:flex; align-items:center; justify-content:center; }
 #spot .a{ font-size:var(--s4); font-weight:800; line-height:1.08; white-space:nowrap; }
 #spot .a.long{ font-size:var(--s3); white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 #spot .b{ font-size:var(--s2); font-weight:500; line-height:1.3; color:var(--ink2); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+#spot .b.long{ font-size:var(--s1); -webkit-line-clamp:3; } #spot .a.long + .b.long{ margin-top:-6px; line-height:1.24; }
+/* 4 Dec 2026, Alan: "let's find them a place ... you can reshuffle things around a little bit": the once-a-day readings (credit, rates, cash,
+   breadth, memory and computing prices) sit right of the spotlight, in the same 640 px column as NEXT and EARNINGS under them */
+#spot{ grid-template-columns:340px 1fr 640px; }
+#daily{ display:grid; grid-template-rows:40px 1fr; border-left:1px solid rgba(0,212,255,.34); cursor:pointer; min-width:0; overflow:hidden; }
+#daily .dh{ display:flex; align-items:center; justify-content:space-between; padding:6px 20px 0; font-size:var(--s1); color:var(--dim); white-space:nowrap; }
+#dailyBody{ display:grid; grid-template-columns:repeat(3,1fr); min-width:0; }
+#dailyBody .dt{ display:flex; flex-direction:column; justify-content:center; padding:0 10px 8px 20px; min-width:0; white-space:nowrap; font-size:var(--s1); color:var(--ink2); }
+#dailyBody .dt + .dt{ border-left:1px solid var(--line); }
+#dailyBody .dt b{ font-size:var(--s3); font-weight:800; line-height:1.1; color:var(--ink); letter-spacing:-.04em; }
+#dailyBody .dt svg{ display:block; width:100%; height:26px; margin-top:4px; }
 #spot.flash{ animation:flash 1s ease-in-out 6; }
 #spot.soon .a{ color:var(--amber); }
 @keyframes soon{ 50%{ opacity:.35; } }
@@ -153,9 +164,9 @@ body{ display:flex; align-items:center; justify-content:center; }
 .wnm{ font-size:var(--s3); font-weight:800; line-height:1; white-space:nowrap; }
 .wsp{ display:block; }
 .arow b{ font-weight:800; }
-#wallsAll, #targetsAll{ position:absolute; inset:0; z-index:20; background:var(--bg); padding:24px 40px; display:flex; flex-direction:column; gap:12px; }
-#wallsAll > .head, #targetsAll > .head{ align-items:center; justify-content:flex-start; height:40px; }
-#wallsAll > .head .wbtn, #targetsAll > .head .wbtn{ margin-left:auto; }
+#wallsAll, #targetsAll, #dailyAll{ position:absolute; inset:0; z-index:20; background:var(--bg); padding:24px 40px; display:flex; flex-direction:column; gap:12px; }
+#wallsAll > .head, #targetsAll > .head, #dailyAll > .head{ align-items:center; justify-content:flex-start; height:40px; }
+#wallsAll > .head .wbtn, #targetsAll > .head .wbtn, #dailyAll > .head .wbtn{ margin-left:auto; }
 #aclock{ font-size:var(--s1); color:var(--dim); white-space:nowrap; }
 #arows{ flex:1 1 auto; min-height:0; display:grid; gap:4px; }
 .arow{ --wc:var(--dim); display:grid; grid-template-columns:200px 210px 1fr 280px 240px; gap:24px; align-items:center; background:var(--panel);
@@ -165,8 +176,8 @@ body{ display:flex; align-items:center; justify-content:center; }
 .arow .c3 span{ overflow:hidden; text-overflow:ellipsis; }
 .arow .c2 .wst{ font-size:var(--s2); }
 #arows.dense .c2 .px, #arows.dense .c3 .nx, #arows.dense .c4 .sz{ display:none; }
-#targetsAll iframe{ flex:1 1 auto; width:100%; border:1px solid rgba(0,212,255,.34); background:#07090d; }
-#wallsAll[hidden], #targetsAll[hidden]{ display:none; }   /* their own display:flex would otherwise beat the hidden attribute */
+#targetsAll iframe, #dailyAll iframe{ flex:1 1 auto; width:100%; border:1px solid rgba(0,212,255,.34); background:#07090d; }
+#wallsAll[hidden], #targetsAll[hidden], #dailyAll[hidden]{ display:none; }   /* their own display:flex would otherwise beat the hidden attribute */
 </style>
 </head>
 <body>
@@ -189,7 +200,7 @@ body{ display:flex; align-items:center; justify-content:center; }
     </div>
   </div>
   <div id="bottom">
-    <div class="row" id="spot"><div class="name"><span class="lab" id="spotKind">—</span><em id="spotWhen"></em></div><div class="body"><div class="a" id="spotA"></div><div class="b" id="spotB"></div></div></div>
+    <div class="row" id="spot"><div class="name"><span class="lab" id="spotKind">—</span><em id="spotWhen"></em></div><div class="body"><div class="a" id="spotA"></div><div class="b" id="spotB"></div></div><div id="daily" title="Open every once-a-day chart"><div class="dh"><span class="lab">Once a day</span><span id="dailyWhen"></span></div><div id="dailyBody"></div></div></div>
   </div>
   <div id="wallsAll" hidden>
     <div class="head"><span class="lab">Relative volume by name · all names</span><span id="aclock"></span><button class="wbtn lab" id="wallsClose">✕ close</button></div>
@@ -197,6 +208,9 @@ body{ display:flex; align-items:center; justify-content:center; }
   </div>
   <div id="targetsAll" hidden>
     <div class="head"><span class="lab">Bounce targets</span><span id="tclock" class="dim"></span><button class="wbtn lab" id="targetsClose">✕ close</button></div>
+  </div>
+  <div id="dailyAll" hidden>
+    <div class="head"><span class="lab">Once a day</span><span id="tclock" class="dim"></span><button class="wbtn lab" id="dailyClose">✕ close</button></div>
   </div>
 </div>
 <script>
@@ -573,7 +587,7 @@ function show(ev, flash) {
   SHOWING = ev;
   el("spotKind").textContent = ev.kind; el("spotWhen").textContent = ev.when || "";
   const a = el("spotA"); a.textContent = ev.a || ""; a.className = "a" + ((ev.a || "").length > 32 ? " long" : "") + (ev.cls ? " " + ev.cls : "");
-  el("spotB").textContent = ev.b || "";
+  const sb = el("spotB"); sb.textContent = ev.b || ""; sb.className = "b" + ((ev.b || "").length > 92 ? " long" : "");
   const spot = el("spot"); spot.classList.toggle("soon", !!ev.soon);
   if (flash) { spot.classList.remove("flash"); void spot.offsetWidth; spot.classList.add("flash"); }
 }
@@ -743,11 +757,11 @@ function paintWallsAll() {
   const want = R.map((r) => AROWS[r.s]), have = [...box.children];   /* re-order only when the order changed: moving a row restarts its dot */
   if (want.length !== have.length || want.some((x, i) => x !== have[i])) { box.textContent = ""; want.forEach((x) => box.appendChild(x)); }
 }
-function openWallsAll() { closeTargets(); el("wallsAll").hidden = false; paintWallsAll(); }
+function openWallsAll() { closeTargets(); closeDaily(); el("wallsAll").hidden = false; paintWallsAll(); }
 function closeWallsAll() { el("wallsAll").hidden = true; }
 /* BOUNCE TARGETS: the markets session's page, over the whole stage; loaded on open and dropped on close (it keeps no timers running) */
 function openTargets() {
-  closeWallsAll();
+  closeWallsAll(); closeDaily();
   const o = el("targetsAll");
   if (!o.querySelector("iframe")) { const f = document.createElement("iframe"); f.src = TARGETS_URL; f.title = "Bounce targets"; o.appendChild(f); }
   o.hidden = false;
@@ -757,7 +771,42 @@ el("lights").addEventListener("click", (e) => { if (e.target.closest(".lt")) ope
 el("targetsBtn").addEventListener("click", openTargets);
 el("wallsClose").addEventListener("click", closeWallsAll);
 el("targetsClose").addEventListener("click", closeTargets);
-addEventListener("keydown", (e) => { if (e.key === "Escape") { closeWallsAll(); closeTargets(); } });
+addEventListener("keydown", (e) => { if (e.key === "Escape") { closeWallsAll(); closeTargets(); closeDaily(); } });
+/* ONCE A DAY (4 Dec 2026): twelve readings that change once a day, three at a time, the next three every 12 s. Same file as the markets
+   session's page (rebuilt 06:50 and 16:35 on weekdays); colour = good or bad FOR STOCKS over the week, not up or down. A tap opens every chart. */
+const DAILY_JSON = VP + "/data/lab/daily/checks.json", DAILY_URL = VP + "/daily.html?bare=1";
+const DAILY_SETS = [[["hy", "Junk debt"], ["ccc", "Weakest junk"], ["gap", "Weak vs best"]], [["ig", "Solid firms"], ["y2", "2-year yield"], ["real", "Real 10-year"]],
+  [["sofr", "Cash stress"], ["res", "Bank cash"], ["breadth", "S&P >50-day"]], [["dram", "Memory chip"], ["h100", "H100 rent"], ["b200", "B200 rent"]]];
+let DAILY = null, DAILY_AT = 0;
+const dailyNum = (t, v) => { const a = Math.abs(v).toFixed(t.dec == null ? 2 : t.dec), u = String(t.unit || ""); return u.startsWith("$") ? "$" + a + u.slice(1).replace(/^\/.*$/, "") : a + u.trim().replace(/^bp$/, "bp"); };
+function dailySpark(t, col) {
+  const v = (t.vals || []).filter((x) => x != null).slice(-60); if (v.length < 3) return "";
+  const lo = Math.min(...v), hi = Math.max(...v), k = hi - lo || 1;
+  return '<svg viewBox="0 0 180 26" preserveAspectRatio="none"><polyline fill="none" stroke="' + col + '" stroke-width="2.5" vector-effect="non-scaling-stroke" points="' +
+    v.map((x, i) => (i * 180 / (v.length - 1)).toFixed(1) + "," + (23 - 20 * (x - lo) / k).toFixed(1)).join(" ") + '"/></svg>';
+}
+function paintDaily() {
+  if (!DAILY) return;
+  const set = DAILY_SETS[DAILY_AT % DAILY_SETS.length], by = Object.fromEntries(DAILY.tiles.map((t) => [t.id, t]));
+  el("dailyBody").innerHTML = set.map(([id, name]) => {
+    const t = by[id]; if (!t || t.last == null) return '<div class="dt"><span>' + name + "</span><b>–</b></div>";
+    const w = Number(t.w1) || 0, g = w * (t.good || 1), c = !w ? "dim" : g > 0 ? "up" : "dn";
+    return '<div class="dt"><span>' + name + "</span><b>" + esc(dailyNum(t, t.last)) + '</b><span class="' + c + '">' + (w > 0 ? "+" : w < 0 ? "−" : "") + esc(dailyNum(t, w)) + " wk</span>" +
+      dailySpark(t, !w ? "var(--dim)" : g > 0 ? "var(--bull)" : "var(--bear)") + "</div>";
+  }).join("");
+  el("dailyWhen").textContent = (DAILY_AT % DAILY_SETS.length + 1) + "/" + DAILY_SETS.length + " · all charts →";
+}
+async function loadDaily() { const d = await getJSON(DAILY_JSON); if (d && Array.isArray(d.tiles) && d.tiles.length) { DAILY = d; paintDaily(); } }
+function openDaily() {
+  closeWallsAll(); closeTargets();
+  const o = el("dailyAll");
+  if (!o.querySelector("iframe")) { const f = document.createElement("iframe"); f.src = DAILY_URL; f.title = "Once a day"; o.appendChild(f); }
+  o.hidden = false;
+}
+function closeDaily() { const o = el("dailyAll"); o.hidden = true; const f = o.querySelector("iframe"); if (f) f.remove(); }
+el("daily").addEventListener("click", openDaily);
+el("dailyClose").addEventListener("click", closeDaily);
+setInterval(() => { DAILY_AT++; paintDaily(); }, 12000);
 /* one tape item for a resistance moment, in the SCINTILLAS tape with the day's other moves */
 function wallMoveItem(e) {
   const c = WALL_LOUD[e.state] === "up" ? "up" : "dn";
@@ -809,13 +858,15 @@ function wallsTick() {
   if (!el("wallsAll").hidden && Date.now() - LAST_INPUT > 120000) closeWallsAll();
   const tf = el("targetsAll").querySelector("iframe");
   if (!el("targetsAll").hidden && Date.now() - LAST_INPUT > 600000 && document.activeElement !== tf) closeTargets();
+  const df = el("dailyAll").querySelector("iframe");
+  if (!el("dailyAll").hidden && Date.now() - LAST_INPUT > 600000 && document.activeElement !== df) closeDaily();
 }
 paintLights();
 setTimeout(() => { wallsTick(); setInterval(wallsTick, 5000); }, 0);
 
 /* ---- the clock: every feed on its own cadence; a failed read keeps the last picture ---- */
 const guard = (fn) => () => fn().catch(() => {});
-const JOBS = [[loadVolume, 8000], [loadPairs, 30000], [loadRead, 60000], [loadEcon, 30000], [loadEarn, 120000], [loadScint, 20000], [loadAlerts, 20000], [loadMacro, 300000]];
+const JOBS = [[loadVolume, 8000], [loadPairs, 30000], [loadRead, 60000], [loadEcon, 30000], [loadEarn, 120000], [loadScint, 20000], [loadAlerts, 20000], [loadMacro, 300000], [loadDaily, 900000]];
 for (const [fn, ms] of JOBS) { const g = guard(fn); g(); setInterval(g, ms); }
 
 /* ---- self-update: a new release reloads the page once nobody is touching it and no video is in use ----

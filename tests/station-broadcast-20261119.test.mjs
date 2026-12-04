@@ -73,3 +73,11 @@ test("both video shells mark what the player is really doing, and stay twins", (
   for (const m of ['document.body.dataset.scShell = "2";', "markPlayer(Number(event.data));", "markPlayer(null);",
     'document.body.dataset.scFloat = "1";', "delete document.body.dataset.scFloat;"]) assert.ok(a.includes(m), m);
 });
+
+test("4 Dec: the once-a-day readings have their place beside the spotlight, and every chart behind them", () => {
+  assert.match(css, /#spot\{ grid-template-columns:340px 1fr 640px; \}/, "the same three columns as the tapes under it");
+  assert.match(page, /\/data\/lab\/daily\/checks\.json/, "the markets session's own file");
+  for (const id of ["hy", "ccc", "gap", "ig", "y2", "real", "sofr", "res", "breadth", "dram", "h100", "b200"]) assert.ok(page.includes('["' + id + '", "'), id + " is shown");
+  assert.match(page, /id="dailyAll" hidden/, "the full page opens over the stage");
+  assert.match(page, /\[loadDaily, 900000\]/, "read every 15 minutes: it changes twice a day");
+});
