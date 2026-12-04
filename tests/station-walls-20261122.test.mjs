@@ -25,7 +25,7 @@ test("BOUNCE TARGETS: the markets session's page over the whole stage, loaded on
   assert.match(page, /TARGETS_URL = VP \+ "\/targets\.html"/);
   assert.match(page, /id="targetsBtn">Targets →</);
   assert.match(page, /function closeTargets\(\) \{ const o = el\("targetsAll"\); o\.hidden = true; const f = o\.querySelector\("iframe"\); if \(f\) f\.remove\(\); \}/);
-  assert.match(css, /#wallsAll\[hidden\], #targetsAll\[hidden\]\{ display:none; \}/, "the overlays really hide (their display:flex would beat [hidden])");
+  assert.match(css, /#wallsAll\[hidden\], #targetsAll\[hidden\], #dailyAll\[hidden\]\{ display:none; \}/, "the overlays really hide (their display:flex would beat [hidden])");
 });
 
 test("the feed is the markets session's, read-only; its states and thresholds are theirs", () => {
@@ -48,7 +48,11 @@ test("a loud state flashes its light, takes the spotlight (three or more = one l
 test("the full screens go back to the Station by themselves (the TV has no hands); Escape closes them", () => {
   assert.match(page, /!el\("wallsAll"\)\.hidden && Date\.now\(\) - LAST_INPUT > 120000\) closeWallsAll\(\)/);
   assert.match(page, /Date\.now\(\) - LAST_INPUT > 600000 && document\.activeElement !== tf\) closeTargets\(\)/);
-  assert.match(page, /e\.key === "Escape"\) \{ closeWallsAll\(\); closeTargets\(\); \}/);
+  assert.match(page, /e\.key === "Escape"\) \{ closeWallsAll\(\); closeTargets\(\); closeDaily\(\); \}/);
+  assert.match(page, /Date\.now\(\) - LAST_INPUT > 600000 && document\.activeElement !== df\) closeDaily\(\)/, "4 Dec: the once-a-day page too");
+  assert.match(page, /function openWallsAll\(\) \{ closeTargets\(\); closeDaily\(\);/, "one full screen at a time");
+  assert.match(page, /function openTargets\(\) \{\s+closeWallsAll\(\); closeDaily\(\);/);
+  assert.match(page, /function openDaily\(\) \{\s+closeWallsAll\(\); closeTargets\(\);/);
 });
 
 test("each tape row IS the Hub header tape: hairline frame, label cell, letter-spaced 30 px type, dots, and the day-in-dots box", () => {

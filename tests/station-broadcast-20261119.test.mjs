@@ -73,3 +73,42 @@ test("both video shells mark what the player is really doing, and stay twins", (
   for (const m of ['document.body.dataset.scShell = "2";', "markPlayer(Number(event.data));", "markPlayer(null);",
     'document.body.dataset.scFloat = "1";', "delete document.body.dataset.scFloat;"]) assert.ok(a.includes(m), m);
 });
+
+test("4 Dec: the once-a-day readings have their place beside the spotlight, and every chart behind them", () => {
+  assert.match(css, /#spot\{ grid-template-columns:340px 1fr 640px; \}/, "the same three columns as the tapes under it");
+  assert.match(page, /\/data\/lab\/daily\/checks\.json/, "the markets session's own file");
+  for (const id of ["hy", "ccc", "gap", "ig", "y2", "real", "sofr", "res", "breadth", "dram", "h100", "b200"]) assert.ok(page.includes('["' + id + '", "'), id + " is shown");
+  assert.match(page, /id="dailyAll" hidden/, "the full page opens over the stage");
+  assert.match(page, /\[loadDaily, 900000\]/, "read every 15 minutes: it changes twice a day");
+});
+
+test("4 Dec: the spotlight takes the biggest size that shows it whole - no line is cut because the box beside it took 640 px", () => {
+  assert.doesNotMatch(page, /\.length > (32|92)/, "sizes are measured, not guessed from a count of letters");
+  assert.match(css, /#spot \.a\.long\{ font-size:var\(--s3\)/); assert.match(css, /#spot \.a\.long\.xl\{ font-size:var\(--s2\)/);
+  /* the page's own rule, run on a text column of 866 px with the typeface's 0.602 em letters */
+  const src = page.slice(page.indexOf("const SPOT_FIT"), page.indexOf('addEventListener("resize", () => { FIT.k = null; })'));
+  const W = 866, type = { a: [72, 1], "a long": [44, 2], "a long xl": [30, 3], b: [30, 2], "b long": [22, 3] };
+  const node = (text) => ({ textContent: text, className: "", get t() { return type[this.className.replace(/ (up|dn)$/, "")]; },
+    get lines() { return Math.max(1, Math.ceil(text.length * this.t[0] * 0.602 / W)); }, get clientWidth() { return W; },
+    get scrollWidth() { return this.className.split(" ")[0] === "a" && this.t[1] === 1 ? text.length * this.t[0] * 0.602 : W; },
+    get scrollHeight() { return (this.t[1] === 1 ? 1 : this.lines) * this.t[0] * 1.2; }, get clientHeight() { return Math.min(this.t[1] === 1 ? 1 : this.lines, this.t[1]) * this.t[0] * 1.2; } });
+  const fit = (big, small, cls) => { const A = node(big), B = node(small); A.parentElement = { clientWidth: W, scrollWidth: W, clientHeight: 194, get scrollHeight() { return Math.max(194, A.clientHeight + B.clientHeight + 10); } };
+    new Function("el", src + " return fitSpot;")((id) => (id === "spotA" ? A : B))(cls); return [A.className, B.className]; };
+  assert.deepEqual(fit("MU ▲ +7.3%", "moving 3.1× its usual day", "up"), ["a up", "b"], "short: 72 px");
+  assert.deepEqual(fit("Non Farm Payrolls in 7h 27m", "high impact · estimate 130 · previous 119"), ["a long", "b"], "27 letters: 44 px, whole - it was cut after \"in\"");
+  assert.deepEqual(fit("Semis rally, bitcoin breaks, jobs data stokes Fed-hike talk", "x".repeat(150)), ["a long", "b long"], "a headline: 44 px on two lines");
+  assert.deepEqual(fit("AI trade breaks: chips and neoclouds sink, defensives catch the money", "x".repeat(150)), ["a long xl", "b long"], "the longest headline so far: 30 px, whole");
+  assert.deepEqual(fit("14 names at resistance", "x".repeat(217), "dn"), ["a long dn", "b long"], "when nothing shows both whole, the big line stays big");
+});
+
+test("4 Dec: the once-a-day numbers read as on the markets session's page, and an old file says so", () => {
+  const src = page.match(/const dailyNum = \(t, v, chg\) => \{[\s\S]*?\n  return [^\n]*\};/)[0], num = new Function(src + " return dailyNum;")();
+  const bp = { unit: " bp", dec: 0 }, pc = { unit: "%", dec: 2 }, usd = { unit: "$", dec: 2 }, tn = { unit: "T", dec: 2 }, none = { unit: "", dec: 2 };
+  assert.equal(num(bp, -12), "−12bp", "a reading under zero keeps its minus"); assert.equal(num(bp, 9), "9bp"); assert.equal(num(bp, 5, true), "+5bp");
+  assert.equal(num(pc, 4.86), "4.86%"); assert.equal(num(pc, 0.23, true), "+0.23", "a yield's change is points, not percent");
+  assert.equal(num(usd, 58.3), "$58.30"); assert.equal(num(usd, -2.467, true), "−$2.47"); assert.equal(num(tn, 2.905422), "2.91T"); assert.equal(num(tn, -0.0582, true), "−0.06");
+  assert.equal(num(none, 3.48), "3.48"); assert.equal(num(none, -0.29, true), "−0.29");
+  assert.match(page, /t\.w1 == null \? "&nbsp;"/, "no week of data yet: nothing, not a zero");
+  assert.match(page, /> 4 \* 86400000/, "older than a long weekend: the box says so in amber");
+  assert.equal((page.match(/id="tclock"/g) || []).length, 1, "every id once");
+});
