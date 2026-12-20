@@ -23,6 +23,10 @@ const BOXES = [
   ["n-earnings", "EARNINGS", "Earnings", "#FFE500", "#0A0A0F", "earnings", "Earnings prints and call transcripts, guidance, analyst ratings and price-target changes.", false],
   ["n-world", "ASIA · EU", "Asia · EU", "#00D4FF", "#0A0A0F", "world", "Overnight sessions, Asia and Europe markets, the yen, gold, silver and metals.", false],
   ["n-flash", "FLASH", "Flash", "#FF3060", "#0A0A0F", "flash", "Breaking headlines: the Situation firehose, and the news that fits no other box.", false],
+  // 20 Dec 2026 (coordinator, dispatch SCINTILLA-20261220-MKT21 D). Alan (markets session): "critical feed, like, sure, the loud channel, but also like
+  // a separate notification center category like we have for the rest." A card is CRITICAL when its producer sets notify_stream.critical
+  // (notify_post p_critical, scintilla-notify --critical 1); it comes here at once at any hour, and stays in its usual box's list too.
+  ["n-critical", "CRITICAL", "Critical", "#FF1F3D", "#140206", "critical", "The few alerts that cannot wait: war and attacks, emergency moves, a market halt. They come at once, day or night; one not yet confirmed says so.", false],
   ["n-research", "RESEARCH", "Research", "#C8FF00", "#0A0A0F", "research", "Our reports and reads, the X digest, Texas power, the research desk's watches, and new videos.", false],
   ["n-press", "PRESS", "Press", "#767690", "#0A0A0F", "press", "Company press releases from the wires - the biggest stream.", false],
   ["n-home", "HOME", "Home", "#FF5500", "#0A0A0F", "home", "The lights, the Macs and Scintilla's own notices: restarts, a job that had a problem, a sign-in that is needed.", true],
@@ -74,7 +78,7 @@ for (const [bid, word, name, colour, ground, icon, holds, priv] of BOXES) {
 fs.writeFileSync(path.join(HERE, "preview.html"), '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#0A0A0F;color:#E8E8F0;font-family:-apple-system,Helvetica,Arial,sans-serif;width:1500px}' +
   "h1{font-size:34px;margin:28px 36px 6px}p{font-size:19px;color:#9a9ab2;margin:0 36px 22px}.g{display:grid;grid-template-columns:repeat(5,1fr);gap:26px 18px;padding:0 36px 36px}" +
   ".c{text-align:center}.c img{width:170px;height:170px;border-radius:38px;display:block;margin:0 auto 10px}.c b{display:block;font-size:20px;letter-spacing:.06em}.c span{display:block;font-size:14px;color:#9a9ab2;line-height:1.35;margin-top:6px}</style></head><body>" +
-  "<h1>Your phone's alert boxes - ten Home Screen apps</h1><p>The 26 Nov neon icons, one app per box. URTH is its own app now: nothing from the markets goes in it, and no Urth alert goes anywhere else.</p>" +
+  "<h1>Your phone's alert boxes - eleven Home Screen apps</h1><p>The 26 Nov neon icons, one app per box. URTH is its own app now: nothing from the markets goes in it, and no Urth alert goes anywhere else.</p>" +
   '<div class="g">' + cards.join("") + "</div></body></html>");
 await page.setViewportSize({ width: 1500, height: 900 });
 await page.goto("file://" + path.join(HERE, "preview.html"));

@@ -5,10 +5,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
-const BOXES = { "n-tape": "TAPE", "n-ai": "AI BUILD", "n-macro": "MACRO", "n-earnings": "EARNINGS", "n-world": "ASIA · EU", "n-flash": "FLASH", "n-research": "RESEARCH", "n-press": "PRESS", "n-home": "HOME", "n-urth": "URTH" };
+const BOXES = { "n-tape": "TAPE", "n-ai": "AI BUILD", "n-macro": "MACRO", "n-earnings": "EARNINGS", "n-world": "ASIA · EU", "n-flash": "FLASH", "n-critical": "CRITICAL", "n-research": "RESEARCH", "n-press": "PRESS", "n-home": "HOME", "n-urth": "URTH" };
 const pngSize = (p) => { const b = readFileSync(new URL(p, import.meta.url)); assert.equal(b.toString("ascii", 1, 4), "PNG"); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 
-test("ten box apps, each its own Home Screen app: own id, scope, the box's word as its name, and its icons", () => {
+test("eleven box apps (CRITICAL added 20 Dec), each its own Home Screen app: own id, scope, the box's word as its name, and its icons", () => {
   const ids = new Set();
   for (const [b, word] of Object.entries(BOXES)) {
     const m = JSON.parse(read(`../notify/b/${b}/manifest.webmanifest`)), scope = `/notify/b/${b}/`;
@@ -20,7 +20,7 @@ test("ten box apps, each its own Home Screen app: own id, scope, the box's word 
     assert.deepEqual(pngSize(`../notify/b/${b}/icon-192.png`), [192, 192]);
     assert.deepEqual(pngSize(`../notify/b/${b}/apple-touch-icon.png`), [180, 180]);
   }
-  assert.equal(ids.size, 10);
+  assert.equal(ids.size, 11);
 });
 
 test("URTH is fully separate: its own name and look, private on its page", () => {
@@ -63,4 +63,13 @@ test("the neon worker keeps the last alert per box; the 19 Nov worker is untouch
 
 test("the build sources stay off the site", () => {
   assert.match(read("../.vercelignore"), /^notify\/b\/neon$/m);
+});
+
+/* 20 Dec 2026 (coordinator, dispatch SCINTILLA-20261220-MKT21 D). Alan: "critical feed ... a separate notification center category like we have
+   for the rest." The CRITICAL app lists every critical card (public.notify_box_list 'n-critical'), so it is not private. */
+test("CRITICAL is its own app, named CRITICAL, listed on its page", () => {
+  const m = JSON.parse(read("../notify/b/n-critical/manifest.webmanifest"));
+  assert.equal(m.short_name, "CRITICAL"); assert.equal(m.name, "Scintilla Critical");
+  const p = read("../notify/b/n-critical/index.html");
+  assert.match(p, /const BOX = "n-critical"/); assert.match(p, /PRIVATE = false/);
 });
