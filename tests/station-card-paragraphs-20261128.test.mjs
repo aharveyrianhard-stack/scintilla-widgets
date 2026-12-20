@@ -7,8 +7,8 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 const boxes = readdirSync(new URL("../notify/b/", import.meta.url), { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(new URL(`../notify/b/${d.name}/card.html`, import.meta.url))).map((d) => d.name);
 
-test("the card page and all fifteen box copies split the body into paragraphs", () => {
-  assert.equal(boxes.length, 15, boxes.join(","));
+test("the card page and all sixteen box copies (CRITICAL added 20 Dec) split the body into paragraphs", () => {
+  assert.equal(boxes.length, 16, boxes.join(","));
   for (const f of ["../notify/card.html", ...boxes.map((b) => `../notify/b/${b}/card.html`)]) {
     const s = read(f);
     assert.match(s, /const paras = \(s\) =>/, f);
