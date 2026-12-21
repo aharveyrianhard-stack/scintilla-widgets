@@ -97,6 +97,31 @@ test("the markets session's list: its shape is checked, its line wins over ours 
   assert.equal(all.length, 3);
 });
 
+test("their line takes the official release's place; the official clock and figure stay with it, their 'not confirmed' stands (21 Dec)", () => {
+  /* 21 Dec: their lines carry no actual numbers, so a release that had landed would have lost its figure. Their 'not confirmed' is
+     researched (Korea's year-end exports: 11 AM Seoul last year, not 9 AM) while the official calendar marks every release confirmed */
+  const f = C.feedItems({ items: [
+    { id: "kr", at: "2027-01-01T00:00:00Z", day: "2026-12-31", title: "Korea exports, full December", region: "KR", kind: "data", moves: ["chips", "memory"], confirmed: false, weight: 3, detail: "last year at 11 AM Seoul" },
+    { id: "pce", at: "2026-12-23T13:30:00Z", day: "2026-12-23", title: "US PCE inflation, November", region: "US", kind: "data", moves: ["rates"], weight: 3 },
+    { id: "tw", day: "2027-02-04", title: "Taiwan exports, January", region: "TW", kind: "data", moves: ["chips"], confirmed: false, weight: 2 },
+    { id: "gdp", at: "2026-12-23T13:30:00Z", day: "2026-12-23", title: "US GDP Q3 2026, final estimate", region: "US", kind: "data", moves: ["rates"], confirmed: false, weight: 3 }] });
+  const econ = C.econItems([
+    { country: "KR", event: "Exports YoY (Dec)", impact: "Medium", event_ts: ts("2027-01-01T00:00:00Z") },
+    { country: "US", event: "PCE Price Index YoY (Nov)", impact: "High", event_ts: ts("2026-12-23T13:30:00Z"), actual: 2.6, estimate: 2.8 },
+    { country: "TW", event: "Exports YoY (Jan)", impact: "Medium", event_ts: ts("2027-02-04T08:00:00Z") }], Date.now());
+  const all = C.merge(econ, [], f), by = Object.fromEntries(all.map((x) => [x.title, x]));
+  assert.deepEqual(plain(all.map((x) => x.src).sort()), ["feed", "feed", "feed", "feed"], "every official line folded into theirs: one line each");
+  assert.equal(by["Korea exports, full December"].confirmed, false, "their caveat stands: the official calendar cannot know the 11 AM exception");
+  assert.equal(by["Korea exports, full December"].tip, "last year at 11 AM Seoul · date not confirmed");
+  assert.deepEqual(plain(by["Korea exports, full December"].moves), ["chips", "memory"], "their 'what it moves' is kept");
+  assert.equal(by["US PCE inflation, November"].result, "2.6% vs 2.8%", "the official figure shows once it is out");
+  assert.equal(by["US PCE inflation, November"].came, "up", "under the estimate is good for stocks: green");
+  assert.equal(by["Taiwan exports, January"].time, "03:00", "a line without a clock takes the official one");
+  assert.equal(by["Taiwan exports, January"].confirmed, false, "with the hollow dot: the clock is the usual one, not a confirmed one");
+  assert.equal(by["US GDP Q3 2026, final estimate"].confirmed, false, "nothing official to fold: their own word stands");
+  assert.match(page, /it\.kind === "policy" \? "all day" : "time not set"/, "a line without a clock says so instead of a lone dot");
+});
+
 test("inside a day: what has no time first, then by the clock", () => {
   const a = { at: null, w: 3, title: "B" }, b = { at: 5, w: 1, title: "A" }, c = { at: 2, w: 1, title: "C" };
   assert.deepEqual([b, c, a].sort(C.bySlot).map((x) => x.title), ["B", "C", "A"]);
