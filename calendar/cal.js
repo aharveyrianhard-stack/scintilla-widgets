@@ -248,10 +248,22 @@
   /* one list: the catalyst list's line wins over ours for the same New York day and ticker (earnings within ten days: it tracks the
      confirmed date) or the same release */
   function merge(econ, earn, feed) {
-    const fe = feed.filter((x) => x.kind === "earnings" && x.tickers.length), ff = new Set(feed.filter((x) => x.fam).map((x) => x.day + "|" + x.fam));
+    const fe = feed.filter((x) => x.kind === "earnings" && x.tickers.length);
     const far = (a, b) => Math.abs(Date.parse(a + "T12:00:00Z") - Date.parse(b + "T12:00:00Z")) > 10 * 86400000;
     const keepEarn = earn.filter((r) => !fe.some((f) => f.tickers.includes(r.tickers[0]) && !far(f.day, r.day)));
-    const keepEcon = econ.filter((x) => !(x.fam && ff.has(x.day + "|" + x.fam)));
+    /* the markets session's line takes the official release's place (21 Dec 2026), and two things of the official one stay with it: its
+       clock fills a line that has none, and its figure shows once it is out (their lines carry no actual numbers). Their title, weight,
+       "what it moves" and their "not confirmed" are kept: the official calendar lists every release as confirmed, while their caveat is
+       researched (Korea's year-end exports came at 11 AM Seoul last year, not the usual 9 AM) */
+    const keepEcon = [];
+    for (const x of econ) {
+      const fs = x.fam ? feed.filter((f) => f.fam === x.fam && f.day === x.day) : [];
+      if (!fs.length) { keepEcon.push(x); continue; }
+      for (const f of fs) {
+        if (f.at == null && x.at != null) { f.at = x.at; f.time = x.time; }
+        if (!f.result && x.result) { f.result = x.result; f.came = x.came; }
+      }
+    }
     return keepEcon.concat(keepEarn, feed);
   }
 
