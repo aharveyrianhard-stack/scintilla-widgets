@@ -44,6 +44,24 @@ test("the world's releases are tracked, with what they move; Korea's exports and
     "CN China PMI (official)": [2, "2026-12-30", "20:30", ["china"]] });
 });
 
+test("'what it moves' only where there is a real line to his markets: a release we only list claims nothing", () => {
+  const at = ts("2027-01-05T08:55:00Z");
+  const out = C.econItems([
+    { country: "DE", event: "Unemployment Change (Dec)", impact: "High", event_ts: at },
+    { country: "KR", event: "Inflation Rate YoY (Dec)", impact: "Medium", event_ts: at },
+    { country: "KR", event: "Industrial Production YoY (Nov)", impact: "Medium", event_ts: at + 60 },
+    { country: "US", event: "Wholesale Inventories MoM (Nov)", impact: "Medium", event_ts: at + 3600 },
+    { country: "US", event: "Jobless Claims", impact: "Medium", event_ts: at + 7200 }], Date.now());
+  assert.deepEqual(plain(out.map((x) => [x.region, x.w, x.moves])), [["DE", 1, []], ["KR", 1, []], ["KR", 1, ["chips"]], ["US", 1, []], ["US", 1, ["rates"]]]);
+  const boe = ts("2027-02-04T12:00:00Z");
+  const uk = C.econItems([
+    { country: "UK", event: "BoE Interest Rate Decision", impact: "High", event_ts: boe },
+    { country: "UK", event: "BoE MPC Vote Unchanged", impact: "Medium", event_ts: boe },
+    { country: "UK", event: "BoE Consumer Credit (Dec)", impact: "Medium", event_ts: boe + 86400 },
+    { country: "UK", event: "BoE Gov Bailey Speech", impact: "Medium", event_ts: boe + 172800 }], Date.now());
+  assert.deepEqual(plain(uk.map((x) => [x.title, x.w, x.moves])), [["BoE decision", 2, ["rates"]], ["BoE Gov Bailey Speech", 1, ["rates"]]], "the vote is the decision's line; the BoE's statistics are not BoE talk");
+});
+
 test("holidays: the NYSE days are fixed, the world's closures come from the table's own rows", () => {
   const h = C.holidays([{ country: "JP", event: "Coming of Age Day", impact: "None", event_ts: ts("2027-01-11T00:00:00Z") },
     { country: "US", event: "Christmas Day", impact: "None", event_ts: ts("2026-12-25T00:00:00Z") }]);
