@@ -1,0 +1,108 @@
+/* 20 Dec 2026 (coordinator). The Station's CALENDAR. Alan, ~23:00 ET (relayed by the markets session): "knowing when each thing is ...
+   Just having it in top of mind ... like on the station, like there's this calendar thing on station that we could make a little bit
+   more detailed ... I need to plan ahead." "Every catalyst at an international level has to be tracked, buddy. Every piece of data."
+   These tests hold the reading rules of /calendar/cal.js (shared by /calendar/ and the TV's CALENDAR tape). */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+const src = read("../calendar/cal.js"), page = read("../calendar/index.html"), tv = read("../broadcast/index.html");
+const ctx = { window: {}, localStorage: { getItem: () => null, setItem() {} }, fetch: () => Promise.reject(new Error("offline")) };
+vm.createContext(ctx); vm.runInContext(src, ctx);
+const C = ctx.window.StationCal;
+const ts = (iso) => Date.parse(iso) / 1000;
+const plain = (x) => JSON.parse(JSON.stringify(x));
+
+test("a composite release is ONE line under its headline; press conferences and plumbing are not lines", () => {
+  const at = ts("2027-01-13T13:30:00Z"), fed = ts("2027-01-27T19:00:00Z");
+  const out = C.econItems([
+    { country: "US", event: "Core Inflation Rate MoM (Dec)", impact: "High", event_ts: at },
+    { country: "US", event: "Inflation Rate YoY (Dec)", impact: "High", event_ts: at, actual: 2.9, estimate: 2.8 },
+    { country: "US", event: "CPI (Dec)", impact: "Medium", event_ts: at },
+    { country: "US", event: "Fed Interest Rate Decision", impact: "High", event_ts: fed },
+    { country: "US", event: "Fed Press Conference", impact: "High", event_ts: fed + 1800 },
+    { country: "US", event: "EIA Crude Oil Stocks Change", impact: "Medium", event_ts: at + 7200 },
+    { country: "DE", event: "Hesse CPI YoY (Dec)", impact: "High", event_ts: at }], Date.now());
+  assert.deepEqual(plain(out.map((x) => [x.title, x.w, x.time, x.moves])), [["CPI inflation", 3, "08:30", ["rates", "market"]], ["Fed decision", 3, "14:00", ["rates", "market"]]]);
+  assert.equal(out[0].result, "2.9% vs 2.8%");
+  assert.equal(out[0].came, "dn", "inflation over the estimate is bad for stocks: red");
+});
+
+test("the world's releases are tracked, with what they move; Korea's exports and the BoJ are must-see", () => {
+  const out = C.econItems([
+    { country: "KR", event: "Exports YoY (Dec)", impact: "Medium", event_ts: ts("2027-01-01T00:00:00Z") },
+    { country: "TW", event: "Export Orders YoY (Nov)", impact: "Low", event_ts: ts("2026-12-22T08:00:00Z") },
+    { country: "JP", event: "BoJ Interest Rate Decision", impact: "High", event_ts: ts("2027-01-22T03:00:00Z") },
+    { country: "CN", event: "NBS Manufacturing PMI (Dec)", impact: "High", event_ts: ts("2026-12-31T01:30:00Z") },
+    { country: "FR", event: "Inflation Rate YoY (Dec)", impact: "High", event_ts: ts("2027-01-15T07:45:00Z") }], Date.now());
+  const by = Object.fromEntries(out.map((x) => [x.region + " " + x.title, [x.w, x.day, x.time, x.moves]]));
+  assert.deepEqual(plain(by), {
+    "KR Korea exports": [3, "2026-12-31", "19:00", ["chips", "memory"]],
+    "TW Export Orders": [2, "2026-12-22", "03:00", ["chips", "ai_servers"]],
+    "JP BoJ decision": [3, "2027-01-21", "22:00", ["dollar", "rates"]],
+    "CN China PMI (official)": [2, "2026-12-30", "20:30", ["china"]] });
+});
+
+test("holidays: the NYSE days are fixed, the world's closures come from the table's own rows", () => {
+  const h = C.holidays([{ country: "JP", event: "Coming of Age Day", impact: "None", event_ts: ts("2027-01-11T00:00:00Z") },
+    { country: "US", event: "Christmas Day", impact: "None", event_ts: ts("2026-12-25T00:00:00Z") }]);
+  assert.equal(h["2026-12-25"].us, "US market closed");
+  assert.equal(h["2026-12-24"].us, "US closes 13:00");
+  assert.deepEqual(plain(h["2027-01-11"].intl), ["JP"], "stamped at midnight UTC of the holiday itself, not the evening before");
+});
+
+test("earnings: his names by the Hub's cohorts, with what they move; everyone else is one quiet line; no time = not confirmed", () => {
+  const m = C.membersOf([{ ticker: "MU", group_key: "AI_HARDWARE" }, { ticker: "META", group_key: "MEGACAP" }, { ticker: "TXN", group_key: "SEMICONDUCTORS" }]);
+  const out = C.earnItems([{ ticker: "MU", date: "2027-03-18", report_time: "AMC" }, { ticker: "META", date: "2027-01-27", report_time: null },
+    { ticker: "TXN", date: "2027-01-26" }, { ticker: "KO", date: "2027-02-09" }], m);
+  assert.deepEqual(plain(out.map((x) => [x.title, x.w, x.moves, x.confirmed, x.time])), [["MU", 3, ["memory", "chips"], true, "after close"],
+    ["META", 3, ["ai_servers", "market"], false, ""], ["TXN", 2, ["chips"], false, ""], ["KO", 1, [], false, ""]]);
+});
+
+test("the markets session's list: its shape is checked, its line wins over ours for the same thing", () => {
+  const f = C.feedItems({ items: [
+    { id: "a", at: "2027-01-14T05:00:00Z", day: "2027-01-14", title: "TSMC Q4 results", region: "TW", kind: "earnings", moves: ["chips", "bogus"], tickers: ["TSM"], confirmed: true, weight: 3 },
+    { id: "b", at: "2027-01-13T13:30:00Z", day: "2027-01-13", title: "US CPI, December", region: "US", kind: "data", moves: ["rates"], weight: 3 },
+    { id: "c", day: "2027-01-10", title: "China rare-earth pause ends", region: "CN", kind: "policy", moves: ["china"], confirmed: false, weight: 7 },
+    { title: "", day: "2027-01-01" }, { title: "no day", day: "soon" }, null, "junk"] });
+  assert.equal(f.length, 3, "a line needs a title and a day");
+  assert.deepEqual(plain(f[0].moves), ["chips"], "only the agreed words");
+  assert.equal(f[2].w, 2, "an unknown weight is a calendar line");
+  assert.equal(f[2].confirmed, false);
+  assert.equal(f[2].at, null);
+  const econ = C.econItems([{ country: "US", event: "Inflation Rate YoY (Dec)", impact: "High", event_ts: ts("2027-01-13T13:30:00Z") }], Date.now());
+  const earn = C.earnItems([{ ticker: "TSM", date: "2027-01-21" }], C.membersOf([{ ticker: "TSM", group_key: "MEGACAP" }]));
+  const all = C.merge(econ, earn, f);
+  assert.deepEqual(plain(all.filter((x) => x.tickers.includes("TSM")).map((x) => [x.src, x.day])), [["feed", "2027-01-14"]], "TSMC's confirmed day replaces our guess");
+  assert.deepEqual(plain(all.filter((x) => x.fam === "US|CPI").map((x) => x.src)), ["feed"], "one CPI line");
+  assert.equal(all.length, 3);
+});
+
+test("inside a day: what has no time first, then by the clock", () => {
+  const a = { at: null, w: 3, title: "B" }, b = { at: 5, w: 1, title: "A" }, c = { at: 2, w: 1, title: "C" };
+  assert.deepEqual([b, c, a].sort(C.bySlot).map((x) => x.title), ["B", "C", "A"]);
+});
+
+test("the page: read-only with the public key, every outside word escaped, a hollow dot explained, nothing cut on the TV", () => {
+  const key = src.match(/const ANON = "([^"]+)"/)[1];
+  assert.equal(JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString()).role, "anon");
+  assert.doesNotMatch(src + page, /service_role|SERVICE_ROLE|method: "(POST|PATCH|DELETE)"/);
+  for (const f of ["esc(it.title)", "esc(it.result)", "esc(tip)", "esc(also.join(\" \"))"]) assert.ok(page.includes(f), f);
+  assert.match(page, /date or time not confirmed/);
+  assert.match(page, /function fitTV\(\)/, "the TV cannot scroll: an overflowing day hides its smaller lines behind +N more");
+  assert.match(page, /<script src="\/calendar\/cal\.js"><\/script>/);
+});
+
+test("the TV: its first tape is the CALENDAR - world must-sees, the catalyst list, LATER - and its label opens three weeks", () => {
+  assert.match(tv, /<script src="\/calendar\/cal\.js"><\/script>/);
+  assert.match(tv, /\{ key: "today", label: "Calendar →" \}/);
+  assert.match(tv, /const CAL_URL = "\/calendar\/\?tv=1&bare=1";/);
+  assert.match(tv, /T\.today\.name\.addEventListener\("click", openCal\)/);
+  assert.match(tv, /if \(!el\("calAll"\)\.hidden && Date\.now\(\) - LAST_INPUT > 120000\) closeCal\(\);/, "back to the Station by itself: the TV has no hands");
+  assert.match(tv, /\[loadCal, 300000\]/);
+  assert.match(tv, /const WATCH_FILES = \[location\.pathname, "\/station-shells\/scintilla-video-v1\/", "\/calendar\/cal\.js"\];/, "a release of the reading reaches the TV");
+  assert.match(tv, /if \(x\.src === "earn" \|\| \(x\.region === "US" && \(x\.kind === "data" \|\| x\.kind === "central_bank"\)\)\) continue;/, "no US release twice, no report twice");
+  assert.match(tv, /const CAL_DAYS = 35, CAL_LATER_N = 6;/, "LATER: the next six must-see items, up to five weeks out");
+  assert.match(tv, /title: "reports: " \+ g\.xs\.map/, "a day's reports are one LATER item, so they cannot push a Fed decision out");
+});

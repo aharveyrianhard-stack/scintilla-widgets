@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calendar">
+<title>Station · calendar</title>
+<!-- CALENDAR (20 Dec 2026). Alan, 20 Dec ~23:00 ET (relayed by the markets session): "knowing when each thing is ... Just having it in
+     top of mind ... like on the station, like there's this calendar thing on station that we could make a little bit more detailed ...
+     I need to plan ahead." "Every catalyst at an international level has to be tracked, buddy. Every piece of data."
+     The weeks ahead, Sunday to Saturday, New York time: world releases, his earnings, and the markets session's catalyst list (policy
+     dates, Korea's 10- and 20-day exports, Taiwan's monthly sales ...) once its feed is up. Each line: when, what, where, what it moves.
+     A hollow dot = the date or the time is not confirmed. The reading itself is /calendar/cal.js, shared with the TV page's Economic tape.
+     ?tv=1 = the TV's full screen (bigger type, three weeks, no buttons, at most four) · ?bare=1 = without its title (inside the TV page)
+     · ?weeks=N (1-10, default 8). Read-only, public key. -->
+<style>
+:root{ --bg:#0A0A0F; --panel:#0F0F19; --box:#141424; --line:#24243A; --ink:#F2F2F8; --ink2:#C9CBE0; --dim:#8A8EAE;
+  --crk:#00D4FF; --bull:#00FFA3; --bear:#FF3B62; --amber:#FFB020;
+  --f:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace; --s0:12px; --s1:14px; --s2:16px; --s3:22px; --cellh:120px; }
+html.tv{ --s0:15px; --s1:19px; --s2:22px; --s3:28px; --cellh:0px; }
+*{ box-sizing:border-box; margin:0; }
+[hidden]{ display:none !important; }
+html,body{ background:var(--bg); color:var(--ink); font-family:var(--f); -webkit-font-smoothing:antialiased; }
+body{ padding:14px max(14px, env(safe-area-inset-right)) 32px max(14px, env(safe-area-inset-left)); }
+html.tv, html.tv body{ height:100%; overflow:hidden; }
+html.tv body{ padding:20px 26px; display:flex; flex-direction:column; }
+header{ display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 22px; }
+.lab{ font-size:var(--s3); font-weight:700; letter-spacing:.16em; color:var(--crk); text-transform:uppercase; }
+.sub{ font-size:var(--s1); color:var(--dim); letter-spacing:.06em; }
+.filters{ display:flex; flex-wrap:wrap; gap:6px; }
+.filters button{ font:inherit; font-size:var(--s0); letter-spacing:.1em; text-transform:uppercase; color:var(--ink2); background:var(--box);
+  border:1px solid var(--line); padding:7px 11px; border-radius:4px; cursor:pointer; }
+.filters button.on{ color:var(--bg); background:var(--crk); border-color:var(--crk); font-weight:700; }
+.legend{ display:flex; flex-wrap:wrap; gap:4px 14px; font-size:var(--s0); color:var(--dim); width:100%; }
+.legend span{ display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.st{ font-size:var(--s0); color:var(--dim); width:100%; }
+main{ min-height:0; }
+html.tv main{ flex:1; display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+.wk{ margin-top:16px; }
+html.tv .wk{ margin:0; flex:1; display:flex; flex-direction:column; min-height:0; }
+.wk h2{ font-size:var(--s1); font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--crk); margin-bottom:6px; }
+.wk h2 span{ color:var(--dim); font-weight:500; margin-left:12px; letter-spacing:.06em; text-transform:none; }
+.days{ display:grid; grid-template-columns:minmax(0,.72fr) repeat(5, minmax(0,1fr)) minmax(0,.5fr); gap:4px; }
+html.tv .days{ flex:1; min-height:0; }
+.day{ background:var(--panel); border:1px solid var(--line); padding:8px 9px 10px; min-width:0; min-height:var(--cellh); overflow:hidden; }
+.day.today{ border-color:var(--crk); box-shadow:0 0 0 1px var(--crk) inset; }
+.day.gone > *:not(.dh){ opacity:.5; }
+.dh{ display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; font-size:var(--s1); color:var(--dim); margin-bottom:6px; letter-spacing:.06em; }
+.dh b{ color:var(--ink); letter-spacing:.12em; }
+.today .dh b, .today .dh > span:first-of-type{ color:var(--crk); }
+.hol{ display:flex; flex-wrap:wrap; gap:0 10px; font-size:var(--s0); letter-spacing:.06em; margin:-3px 0 5px; }
+.hol .shut{ color:var(--amber); }
+.hol .shut2{ color:var(--dim); }
+.it{ display:flex; flex-wrap:wrap; align-items:baseline; gap:1px 7px; font-size:var(--s1); line-height:1.35; padding:2px 0; }
+.dot{ display:inline-block; width:.62em; height:.62em; border-radius:50%; background:currentColor; flex:none; align-self:center; }
+.dot.ring, .it.ring .dot{ background:transparent; box-shadow:inset 0 0 0 2px currentColor; }
+.legend .dot.ring{ color:var(--ink2); }
+.it .t{ color:var(--dim); font-size:var(--s0); white-space:nowrap; }
+.it .nm, .it .tk{ color:var(--ink2); }
+.it.w3 .nm, .it.w3 .tk{ color:var(--ink); font-weight:800; }
+.it.w1{ font-size:var(--s0); }
+.it.w1 .nm, .it.w1 .tk{ color:var(--dim); }
+.it .rg{ font-size:var(--s0); color:var(--ink2); border:1px solid var(--line); padding:0 4px; border-radius:3px; line-height:1.3; }
+.it .per{ font-size:var(--s0); color:var(--dim); }
+.it .mv{ font-size:var(--s0); color:var(--dim); }
+.it .mv::before{ content:"\2192\00a0"; color:var(--line); }
+.it .res{ font-size:var(--s0); font-weight:700; color:var(--ink2); overflow-wrap:anywhere; }
+.it .res.up{ color:var(--bull); } .it .res.dn{ color:var(--bear); } .it .res.am{ color:var(--amber); }
+.it.past{ opacity:.55; }
+.now{ display:flex; align-items:center; gap:6px; margin:5px 0; color:var(--crk); font-size:var(--s0); letter-spacing:.12em; text-transform:uppercase; }
+.now::before, .now::after{ content:""; flex:1; height:2px; background:var(--crk); }
+.now::before{ flex:0 0 10px; }
+.also{ font-size:var(--s0); color:var(--dim); margin-top:5px; line-height:1.4; overflow-wrap:anywhere; }
+.rep{ font-size:var(--s1); color:#FFD166; line-height:1.35; padding:2px 0; overflow-wrap:anywhere; }
+.rep b{ color:var(--ink); }
+.rep span{ color:var(--ink2); }
+.more{ font-size:var(--s0); color:var(--dim); margin-top:3px; }
+.quiet{ font-size:var(--s0); color:var(--line); }
+html.tv .it .per{ display:none; }
+html.bare header > .lab, html.bare header > .sub{ display:none; }   /* inside the TV page's own frame, which carries the name */
+/* a phone: one day under the other, quiet days folded away (today always stays) */
+@media (max-width: 1099px){
+  .days{ display:block; }
+  .day{ display:grid; grid-template-columns:62px minmax(0,1fr); column-gap:10px; min-height:0; margin-bottom:4px; }
+  .day > *{ grid-column:2; }
+  .day > .dh{ grid-column:1; grid-row:1 / span 60; flex-direction:column; gap:2px; margin:0; }
+  .day.empty:not(.today){ display:none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <span class="lab">Calendar</span><span class="sub">what is coming · New York time</span>
+  <div class="filters" id="filters" role="group" aria-label="show what moves"></div>
+  <div class="legend" id="legend"></div>
+  <div class="st" id="st">reading the calendars …</div>
+</header>
+<main id="weeks"></main>
+<script src="/calendar/cal.js"></script>
+<script>
+(() => {
+  const C = window.StationCal;
+  const QS = new URLSearchParams(location.search);
+  const TV = QS.get("tv") === "1";
+  if (TV) document.documentElement.classList.add("tv");
+  if (QS.get("bare") === "1") document.documentElement.classList.add("bare");
+  const WEEKS = Math.max(1, Math.min(TV ? 4 : 10, Math.round(Number(QS.get("weeks"))) || (TV ? 3 : 8)));
+  const MAXN = 7;   /* the TV's full screen has no scrolling: a busy day shows its biggest seven and says how many more */
+  const el = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const WD = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const mon = (iso) => MON[Number(iso.slice(5, 7)) - 1], dn = (iso) => Number(iso.slice(8, 10));
+  const FILTERS = [["all", "everything"], ["chips", "chips"], ["memory", "memory"], ["ai_servers", "AI servers"], ["rates", "rates"], ["china", "China"], ["market", "whole market"]];
+  const FKEY = "station.calendar.filter";
+  let filter = "all";
+  try { filter = localStorage.getItem(FKEY) || "all"; } catch (_) {}
+  if (!FILTERS.some(([k]) => k === filter) || TV) filter = "all";
+  const S = { data: null, built: null, at: 0, errors: [] };
+
+  function paintFilters() {
+    if (TV) { el("filters").hidden = true; return; }
+    el("filters").innerHTML = FILTERS.map(([k, l]) => '<button type="button" data-f="' + k + '" aria-pressed="' + (k === filter) + '"' + (k === filter ? ' class="on"' : "") + ">" + esc(l) + "</button>").join("");
+  }
+  el("filters").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-f]"); if (!b) return;
+    filter = b.dataset.f; try { localStorage.setItem(FKEY, filter); } catch (_) {}
+    paintFilters(); render();
+  });
+  el("legend").innerHTML = C.LEGEND.map(([l, c]) => '<span><i class="dot" style="color:' + c + '"></i>' + esc(l) + "</span>").join("") +
+    '<span><i class="dot ring"></i>date or time not confirmed</span><span>\u2192 what it moves</span>';
+
+  const weekName = (i, ws) => (i === 0 ? "This week" : i === 1 ? "Next week" : "Week of " + dn(ws) + " " + mon(ws));
+  const rangeTxt = (a, b) => dn(a) + (mon(a) !== mon(b) ? " " + mon(a) : "") + " – " + dn(b) + " " + mon(b);
+
+  function itemHTML(it, past) {
+    const cls = "it w" + it.w + (it.confirmed ? "" : " ring") + (past ? " past" : "");
+    const name = it.src === "earn" ? '<b class="tk">' + esc(it.title) + "</b>" : '<span class="nm">' + esc(it.title) + "</span>";
+    const tip = [it.tip, it.moves.length ? "moves: " + it.moves.map((m) => C.MOVES[m]).join(", ") : ""].filter(Boolean).join(" · ");
+    return '<div class="' + cls + '" style="color:' + esc(it.color) + '"' + (tip ? ' title="' + esc(tip) + '"' : "") + '><i class="dot"></i>' +
+      (it.time ? '<span class="t">' + esc(it.time) + "</span>" : "") + name +
+      (it.region && it.region !== "US" ? '<span class="rg">' + esc(it.region) + "</span>" : "") +
+      (it.per ? '<span class="per">' + esc(it.per) + "</span>" : "") +
+      (it.result ? '<span class="res ' + esc(it.came || "") + '">' + esc(it.result) + "</span>" : "") +
+      (it.moves.length && (!TV || it.w >= 3 || it.src === "feed") ? '<span class="mv">' + esc(it.moves.map((m) => C.MOVES[m]).join(" · ")) + "</span>" : "") + "</div>";
+  }
+
+  function dayHTML(iso, list, now, today, hol) {
+    const isToday = iso === today, gone = iso < today, wd = C.wdOf(iso);
+    const shown = list.filter((x) => !(x.src === "earn" && x.w === 1) && (filter === "all" || x.moves.includes(filter)));
+    const also = filter === "all" ? list.filter((x) => x.src === "earn" && x.w === 1).map((x) => x.title).sort() : [];
+    let rows = shown.slice().sort(C.bySlot), more = 0, rep = [], small = 0;
+    if (TV) {
+      rep = rows.filter((x) => x.src === "earn");
+      small = rows.filter((x) => x.src !== "earn" && x.w < 2).length;
+      rows = rows.filter((x) => x.src !== "earn" && x.w >= 2);
+    }
+    if (TV && rows.length > MAXN) {
+      const keep = new Set(rows.slice().sort((a, b) => b.w - a.w || C.bySlot(a, b)).slice(0, MAXN));
+      more = rows.length - MAXN; rows = rows.filter((x) => keep.has(x));
+    }
+    let body = "", nowPut = false;
+    const nowMark = '<div class="now">now ' + esc(C.hm(now)) + "</div>";
+    for (const it of rows) {
+      if (isToday && !nowPut && it.at != null && it.at > now) { body += nowMark; nowPut = true; }
+      body += itemHTML(it, isToday && it.at != null && it.at <= now);
+    }
+    if (isToday && !nowPut) body += nowMark;
+    if (rep.length) body += '<div class="rep">' + (rep.every((x) => x.confirmed) ? "\u25CF" : "\u25CB") + " " + rep.map((x) => (x.w >= 3 ? "<b>" : "<span>") + esc(x.title) + (x.w >= 3 ? "</b>" : "</span>")).join(" ") + "</div>";
+    const tail = [more ? "+" + more + " more" : "", small ? "+" + small + " smaller" : "", TV && also.length ? "+" + also.length + " other earnings" : ""].filter(Boolean);
+    if (tail.length) body += '<div class="more">' + esc(tail.join(" \u00b7 ")) + "</div>";
+    if (also.length && !TV) body += '<div class="also">also reporting: ' + esc(also.join(" ")) + "</div>";
+    const h = hol[iso];
+    if (!rows.length && !also.length && !rep.length && !small && !isToday && !h) body += '<div class="quiet">—</div>';
+    const shut = h ? '<div class="hol">' + (h.us ? '<span class="shut">' + esc(h.us) + "</span>" : "") + (h.intl.length ? '<span class="shut2">closed: ' + esc(h.intl.join(" ")) + "</span>" : "") + "</div>" : "";
+    return '<div class="day' + (isToday ? " today" : "") + (gone ? " gone" : "") + (rows.length || also.length || rep.length || small || h ? "" : " empty") + '"><div class="dh"><b>' + WD[wd] +
+      "</b><span>" + dn(iso) + " " + mon(iso) + "</span></div>" + shut + body + "</div>";
+  }
+
+  function render() {
+    if (!S.built) return;
+    const now = Date.now(), today = C.dayET(now), ws0 = C.weekStartOf(today), by = new Map();
+    for (const it of S.built.items) { if (!by.has(it.day)) by.set(it.day, []); by.get(it.day).push(it); }
+    let html = "";
+    for (let i = 0; i < WEEKS; i++) {
+      const ws = C.addDays(ws0, 7 * i), we = C.addDays(ws, 6);
+      html += '<section class="wk"><h2>' + esc(weekName(i, ws)) + "<span>" + esc(rangeTxt(ws, we)) + '</span></h2><div class="days">';
+      for (let d = 0; d < 7; d++) { const iso = C.addDays(ws, d); html += dayHTML(iso, by.get(iso) || [], now, today, S.built.holidays); }
+      html += "</div></section>";
+    }
+    el("weeks").innerHTML = html;
+    fitTV();
+    paintStatus();
+  }
+
+  /* the TV cannot scroll: a day box that overflows first drops its what-it-moves words, then hides lines behind "+N more":
+     smaller before must-see, within each what already happened first, then the latest; the NOW line always stays */
+  function fitTV() {
+    if (!TV) return;
+    const over = (d) => d.scrollHeight > d.clientHeight + 1;
+    for (const d of document.querySelectorAll(".day")) {
+      if (!over(d)) continue;
+      d.querySelectorAll(".it .mv").forEach((x) => (x.hidden = true));
+      const its = [...d.querySelectorAll(".it")];
+      const rank = (x) => (x.classList.contains("w3") ? 2 : 0) + (x.classList.contains("past") ? 0 : 1);
+      const order = its.slice().sort((x, y) => rank(x) - rank(y) || its.indexOf(y) - its.indexOf(x));
+      let n = 0, tag = null;
+      for (const x of order) {
+        if (!over(d)) break;
+        x.hidden = true; n++;
+        if (!tag) { tag = document.createElement("div"); tag.className = "more"; d.appendChild(tag); }
+        tag.textContent = "+" + n + " more";
+      }
+    }
+  }
+
+  function paintStatus() {
+    const d = S.data, parts = ["read " + C.hm(S.at)];
+    const world = (d.econRows || []).filter((r) => r.country !== "US" && r.impact !== "None");
+    if (world.length) {
+      const last = C.dayET(Number(world[world.length - 1].event_ts) * 1000), end = C.addDays(C.weekStartOf(C.dayET(Date.now())), WEEKS * 7 - 1);
+      if (last < C.addDays(end, -4)) parts.push("world releases listed to " + dn(last) + " " + mon(last));
+    }
+    const f = d.feed || { state: "none" }, n = f.feed && Array.isArray(f.feed.items) ? f.feed.items.length : 0;
+    parts.push(f.state === "live" ? "the markets session's catalyst list: " + n + " items" :
+      f.state === "old" ? "the markets session's catalyst list: last copy from " + C.hm(f.feed.got) : "the markets session's catalyst list: not connected yet");
+    if (S.errors.length) parts.push("could not read " + S.errors.join(", ") + " - showing the last good copy");
+    el("st").textContent = parts.join(" · ");
+  }
+
+  async function load() {
+    const ws0 = C.weekStartOf(C.dayET(Date.now()));
+    const d = await C.loadAll(ws0, WEEKS * 7 + 1);
+    if (S.data) {   /* a read that failed keeps the last good copy: a little old beats blank */
+      for (const k of ["econRows", "earnRows", "memberRows"]) if (d[k] == null) d[k] = S.data[k];
+      if (d.feed.state === "none" && S.data.feed && S.data.feed.state !== "none") d.feed = S.data.feed;
+    }
+    S.errors = d.errors; S.data = d; S.at = d.at; S.built = C.build(d, Date.now());
+    render();
+  }
+  paintFilters();
+  load();
+  setInterval(load, 5 * 60000);
+  setInterval(render, 60000);
+})();
+</script>
+</body>
+</html>

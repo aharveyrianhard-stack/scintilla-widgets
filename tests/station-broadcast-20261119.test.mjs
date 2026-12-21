@@ -32,7 +32,8 @@ test("the bottom reads from the couch: one spotlight for what just happened, ove
   assert.match(page, /id="spot"/, "the spotlight");
   const labels = [...page.matchAll(/\{ key: "(\w+)", label: "([^"]+)" \}/g)].map((m) => m[2]);
   /* 22 Nov 23:40, Alan: the tapes are to look like the Hub's economic tape ("That's the best one"): its label cell names them */
-  assert.deepEqual(labels, ["Economic →", "Scintillas →"], "two tapes: the two he called the better ones");
+  /* 20 Dec: the first one is his CALENDAR now ("there's this calendar thing on station that we could make a little bit more detailed") */
+  assert.deepEqual(labels, ["Calendar →", "Scintillas →"], "two tapes: the two he called the better ones");
   assert.match(css, /#bottom\{[^}]*grid-template-rows:196px 116px 116px/);
   assert.match(css, /\.track\{[^}]*font-size:var\(--s2\)/, "tape text 30 px, letter-spaced, as the Hub's tape (22 Nov: \"I read so much\")");
   assert.match(css, /#spot \.a\{ font-size:var\(--s4\)/, "the spotlight line 72 px");

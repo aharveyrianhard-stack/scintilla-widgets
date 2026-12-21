@@ -169,7 +169,7 @@ const served = discoverServed();
    how /analytics once ran without the provider boundary. */
 const LOAD_BEARING = ["/_provider/provider.js", "/_indicators/station-clouds.js", "/_indicators/station-rsi-fan.js",
   "/_indicators/station-geiger-bar.js",
-  "/_cohorts/cohort-axis.js", "/deck/scenes.js",
+  "/_cohorts/cohort-axis.js", "/deck/scenes.js", "/calendar/cal.js",
   "/_vendor/supabase-js-2.112.3-umd.min.js",
   "/_vendor/lightweight-charts-4.1.3.standalone.production.js",
   "/station/manifest.json", "/station/icon.svg", "/station/icon.png", "/station/icon-512.png",
