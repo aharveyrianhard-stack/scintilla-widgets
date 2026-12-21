@@ -142,6 +142,12 @@ body{ display:flex; align-items:center; justify-content:center; }
 @keyframes hard{ 0%,100%{ opacity:1; } 50%{ opacity:.12; } }
 .track .now{ color:var(--crk); font-size:var(--s1); font-weight:700; letter-spacing:.16em; align-items:center; transform:translateY(-3px); }
 .track .now i{ display:inline-block; width:44px; height:2px; background:var(--crk); opacity:.6; }
+/* CALENDAR (20 Dec 2026): LATER marks where the next days end and the next must-see weeks begin; a hollow dot = the date or the time
+   is not confirmed; the tape's label opens the whole calendar */
+.track .later{ color:var(--crk); font-size:var(--s1); font-weight:700; letter-spacing:.16em; align-items:center; transform:translateY(-3px); }
+.track .later i{ display:inline-block; width:44px; height:2px; background:var(--crk); opacity:.6; }
+.track .dot.ring{ background:transparent; border:3px solid currentColor; box-sizing:border-box; }
+.row.tape[data-tape="today"] .name{ cursor:pointer; }
 /* VOLUME AT RESISTANCE (22 Nov 23:40): fourteen lights - widgets, headlights, signals - and one button to every name */
 #walls{ position:relative; margin-top:auto; }
 #walls > .head{ align-items:center; height:32px; }
@@ -165,10 +171,10 @@ body{ display:flex; align-items:center; justify-content:center; }
 .wnm{ font-size:var(--s3); font-weight:800; line-height:1; white-space:nowrap; }
 .wsp{ display:block; }
 .arow b{ font-weight:800; }
-#wallsAll, #targetsAll, #dailyAll{ position:absolute; inset:0; z-index:20; background:var(--bg); padding:24px 40px; display:flex; flex-direction:column; gap:12px; }
-#wallsAll > .head, #targetsAll > .head, #dailyAll > .head{ align-items:center; justify-content:flex-start; height:40px; }
-#wallsAll > .head .wbtn, #targetsAll > .head .wbtn, #dailyAll > .head .wbtn{ margin-left:auto; }
-#aclock, #dailyAt{ font-size:var(--s1); color:var(--dim); white-space:nowrap; }
+#wallsAll, #targetsAll, #dailyAll, #calAll{ position:absolute; inset:0; z-index:20; background:var(--bg); padding:24px 40px; display:flex; flex-direction:column; gap:12px; }
+#wallsAll > .head, #targetsAll > .head, #dailyAll > .head, #calAll > .head{ align-items:center; justify-content:flex-start; height:40px; }
+#wallsAll > .head .wbtn, #targetsAll > .head .wbtn, #dailyAll > .head .wbtn, #calAll > .head .wbtn{ margin-left:auto; }
+#aclock, #dailyAt, #calAt{ font-size:var(--s1); color:var(--dim); white-space:nowrap; }
 #arows{ flex:1 1 auto; min-height:0; display:grid; gap:4px; }
 .arow{ --wc:var(--dim); display:grid; grid-template-columns:200px 210px 1fr 280px 240px; gap:24px; align-items:center; background:var(--panel);
   padding:0 18px; min-height:0; overflow:hidden; }
@@ -177,8 +183,8 @@ body{ display:flex; align-items:center; justify-content:center; }
 .arow .c3 span{ overflow:hidden; text-overflow:ellipsis; }
 .arow .c2 .wst{ font-size:var(--s2); }
 #arows.dense .c2 .px, #arows.dense .c3 .nx, #arows.dense .c4 .sz{ display:none; }
-#targetsAll iframe, #dailyAll iframe{ flex:1 1 auto; width:100%; border:1px solid rgba(0,212,255,.34); background:#07090d; }
-#wallsAll[hidden], #targetsAll[hidden], #dailyAll[hidden]{ display:none; }   /* their own display:flex would otherwise beat the hidden attribute */
+#targetsAll iframe, #dailyAll iframe, #calAll iframe{ flex:1 1 auto; width:100%; border:1px solid rgba(0,212,255,.34); background:#07090d; }
+#wallsAll[hidden], #targetsAll[hidden], #dailyAll[hidden], #calAll[hidden]{ display:none; }   /* their own display:flex would otherwise beat the hidden attribute */
 </style>
 </head>
 <body>
@@ -213,7 +219,11 @@ body{ display:flex; align-items:center; justify-content:center; }
   <div id="dailyAll" hidden>
     <div class="head"><span class="lab">Once a day</span><span id="dailyAt"></span><button class="wbtn lab" id="dailyClose">✕ close</button></div>
   </div>
+  <div id="calAll" hidden>
+    <div class="head"><span class="lab">Calendar</span><span id="calAt">the next three weeks · New York time · all eight weeks: station.scintillahub.ai/calendar/</span><button class="wbtn lab" id="calClose">✕ close</button></div>
+  </div>
 </div>
+<script src="/calendar/cal.js"></script>
 <script>
 "use strict";
 /* ---- the stage: one 1920 x 1080 picture, scaled whole to the window ---- */
@@ -299,7 +309,7 @@ mountVideo(remembered(FEED_KEY, "scintilla"));
      big candles, volume alerts, newest first). Short items: the spotlight carries the detail. */
 const SPEED = 90;   /* stage px a second, both tapes */
 /* 22 Nov 23:40: each row is the Hub header tape - label cell, crawl, and the box on the right that says a day in dots */
-const TAPES = [{ key: "today", label: "Economic →" }, { key: "moves", label: "Scintillas →" }];
+const TAPES = [{ key: "today", label: "Calendar →" }, { key: "moves", label: "Scintillas →" }];
 const T = {};
 for (const d of TAPES) {
   const row = document.createElement("div"); row.className = "row tape"; row.dataset.tape = d.key;
@@ -388,7 +398,7 @@ const econCame = (e) => { if (e.actual == null || e.estimate == null) return "";
   return Math.abs(d) < 1e-9 ? "am" : (d > 0) === EC_INVERT.test(e.event) ? "dn" : "up"; };
 
 /* what each feed last said; `at` = when it happened (ms) so the tapes can be put in time order */
-const D = { read: null, econ: [], econDay: [], next: null, earn: [], earnUp: [], scint: [], scintN: 0, candles: [], vols: [], fed: [], macro: {}, pairs: [], wallEv: [] };
+const D = { read: null, econ: [], econDay: [], next: null, world: [], later: [], calRaw: null, earn: [], earnUp: [], scint: [], scintN: 0, candles: [], vols: [], fed: [], macro: {}, pairs: [], wallEv: [] };
 /* the spotlight's queue: an item is announced once; a feed's first read is the backlog and is never announced */
 const ANNOUNCED = new Set(), PRIMED = {}, QUEUE = [];
 function announce(src, id, ev) { const k = src + ":" + id; if (ANNOUNCED.has(k)) return; ANNOUNCED.add(k); if (PRIMED[src]) QUEUE.push(ev); }
@@ -476,9 +486,53 @@ async function loadEarn() {
 }
 function composeToday() {
   /* NOW sits where the past ends, as on the Hub's economic tape; it only moves when a release crosses it */
-  const t = Date.now(), ev = D.econ.slice().sort((x, y) => x.at - y.at), cut = ev.findIndex((x) => x.at > t), at = cut < 0 ? ev.length : cut;
+  const t = Date.now(), ev = D.econ.concat(D.world).sort((x, y) => x.at - y.at), cut = ev.findIndex((x) => x.at > t), at = cut < 0 ? ev.length : cut;
   const timeline = ev.slice(0, at).map((x) => x.html).concat(ev.length ? [NOW_MARK] : [], ev.slice(at).map((x) => x.html));
-  setTape("today", timeline, "", false, "no releases in the next days");
+  setTape("today", timeline.concat(D.later.length ? [LATER_MARK] : [], D.later.map((x) => x.html)), "", false, "no releases in the next days");
+}
+/* CALENDAR (20 Dec 2026). Alan: "there's this calendar thing on station that we could make a little bit more detailed ... I need to plan
+   ahead" / "Every catalyst at an international level has to be tracked". This tape is now the CALENDAR: besides the US releases it
+   carries the world's must-see ones (Korea's exports, the BoJ ...) and the markets session's catalyst list (policy dates, monthly sales
+   ...) once that is up; then LATER: the next six must-see items up to five weeks out (a day's reports are one item). The reading is /calendar/cal.js, the same as the
+   /calendar/ page; a tap on the label opens that page over the stage. The NEXT box and the spotlight stay with the US releases. */
+const CAL_DAYS = 35, CAL_LATER_N = 6;
+const LATER_MARK = '<span class="it later"><i></i>LATER<i></i></span>';
+const MON3 = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+function calItem(tm, x, o) {
+  const name = x.src === "earn" ? x.title + " reports" : x.title;
+  const html = item(tm + '<span class="k"><b>' + esc(name) + "</b></span>" + (x.region && x.region !== "US" ? '<span class="t">' + esc(x.region) + "</span>" : "") +
+    (x.result ? '<b class="' + (x.came || "") + '">' + esc(x.result) + "</b>" : ""), o);
+  return x.confirmed ? html : html.replace('<i class="dot"', '<i class="dot ring"');
+}
+async function loadCal() {
+  const C = window.StationCal; if (!C) return;
+  const d = await C.loadAll(C.addDays(C.dayET(Date.now()), -1), CAL_DAYS + 2);
+  if (D.calRaw) {   /* a read that failed keeps the last good copy */
+    for (const k of ["econRows", "earnRows", "memberRows"]) if (d[k] == null) d[k] = D.calRaw[k];
+    if (d.feed.state === "none" && D.calRaw.feed.state !== "none") d.feed = D.calRaw.feed;
+  }
+  D.calRaw = d;
+  const now = Date.now(), b = C.build(d, now), w0 = now - 10 * 3600000, w1 = now + 5 * 86400000, end = now + CAL_DAYS * 86400000, world = [], later = [], reports = new Map();
+  for (const x of b.items) {
+    if (x.w < 3) continue;
+    const at = x.at != null ? x.at : C.etAt(x.day, 0, 0), t = new Date(at), o = { k: "econ", at, col: x.color, l: !!x.result, x: x.kind === "data" };
+    if (at >= w0 && at <= w1) {
+      /* the US releases are on this tape already (loadEcon) and his reports are in the EARNINGS box */
+      if (x.src === "earn" || (x.region === "US" && (x.kind === "data" || x.kind === "central_bank"))) continue;
+      const tm = x.at == null ? '<span class="t">' + etDay(t) + "</span>" : etDate(t) === etDate(new Date()) ? '<span class="td">' + etHM(t) + "</span>" : '<span class="t">' + etDay(t) + " " + etHM(t) + "</span>";
+      world.push({ at, html: calItem(tm, x, o) });
+    } else if (at > w1 && at <= end) {
+      if (x.src !== "earn") { later.push({ at, x, o, t }); continue; }
+      const g = reports.get(x.day) || { at, xs: [] }; g.xs.push(x); reports.set(x.day, g);
+    }
+  }
+  for (const g of reports.values()) later.push({ at: g.at, t: new Date(g.at), o: { k: "earn", at: g.at, col: "#FFD166" },
+    x: { src: "reports", title: "reports: " + g.xs.map((x) => x.title).join(" "), region: "US", confirmed: g.xs.every((x) => x.confirmed), result: "" } });
+  later.sort((p, q) => p.at - q.at);
+  D.world = world;
+  D.later = later.slice(0, CAL_LATER_N).map(({ at, x, o, t }) => { const p = etParts(t);
+    return { at, html: calItem('<span class="t">' + etDay(t) + " " + Number(p.day) + " " + MON3[Number(p.month) - 1] + (x.at != null && x.src !== "earn" ? " " + etHM(t) : "") + "</span>", x, o) }; });
+  composeToday();
 }
 /* SCINTILLAS + BIG CANDLES + VOLUME ALERTS + VOLUME AT RESISTANCE + EARNINGS THAT LANDED: the moves, newest first */
 async function loadScint() {
@@ -773,11 +827,11 @@ function paintWallsAll() {
   const want = R.map((r) => AROWS[r.s]), have = [...box.children];   /* re-order only when the order changed: moving a row restarts its dot */
   if (want.length !== have.length || want.some((x, i) => x !== have[i])) { box.textContent = ""; want.forEach((x) => box.appendChild(x)); }
 }
-function openWallsAll() { closeTargets(); closeDaily(); el("wallsAll").hidden = false; paintWallsAll(); }
+function openWallsAll() { closeTargets(); closeDaily(); closeCal(); el("wallsAll").hidden = false; paintWallsAll(); }
 function closeWallsAll() { el("wallsAll").hidden = true; }
 /* BOUNCE TARGETS: the markets session's page, over the whole stage; loaded on open and dropped on close (it keeps no timers running) */
 function openTargets() {
-  closeWallsAll(); closeDaily();
+  closeWallsAll(); closeDaily(); closeCal();
   const o = el("targetsAll");
   if (!o.querySelector("iframe")) { const f = document.createElement("iframe"); f.src = TARGETS_URL; f.title = "Bounce targets"; o.appendChild(f); }
   o.hidden = false;
@@ -787,7 +841,7 @@ el("lights").addEventListener("click", (e) => { if (e.target.closest(".lt")) ope
 el("targetsBtn").addEventListener("click", openTargets);
 el("wallsClose").addEventListener("click", closeWallsAll);
 el("targetsClose").addEventListener("click", closeTargets);
-addEventListener("keydown", (e) => { if (e.key === "Escape") { closeWallsAll(); closeTargets(); closeDaily(); } });
+addEventListener("keydown", (e) => { if (e.key === "Escape") { closeWallsAll(); closeTargets(); closeDaily(); closeCal(); } });
 /* ONCE A DAY (4 Dec 2026): twelve readings that change once a day, three at a time, the next three every 12 s. Same file as the markets
    session's page (rebuilt 06:50 and 16:35 on weekdays); colour = good or bad FOR STOCKS over the week, not up or down. A tap opens every chart. */
 const DAILY_JSON = VP + "/data/lab/daily/checks.json", DAILY_URL = VP + "/daily.html?bare=1";
@@ -820,13 +874,24 @@ function paintDaily() {
 const dailyBuilt = () => { const m = String((DAILY && DAILY.built) || "").match(/^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d)/); return m ? +m[2] + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m[1] - 1] + " " + m[3] : ""; };
 async function loadDaily() { const d = await getJSON(DAILY_JSON); if (d && Array.isArray(d.tiles) && d.tiles.length) { DAILY = d; paintDaily(); } }
 function openDaily() {
-  closeWallsAll(); closeTargets();
+  closeWallsAll(); closeTargets(); closeCal();
   const o = el("dailyAll");
   if (!o.querySelector("iframe")) { const f = document.createElement("iframe"); f.src = DAILY_URL; f.title = "Once a day"; o.appendChild(f); }
   el("dailyAt").textContent = (DAILY ? "updated " + dailyBuilt() + " · " : "") + "the coloured end of each line is the last week: green helps stocks, red hurts";
   o.hidden = false;
 }
 function closeDaily() { const o = el("dailyAll"); o.hidden = true; const f = o.querySelector("iframe"); if (f) f.remove(); }
+/* CALENDAR: the /calendar/ page's TV view (three weeks) over the whole stage; loaded on open, dropped on close */
+const CAL_URL = "/calendar/?tv=1&bare=1";
+function openCal() {
+  closeWallsAll(); closeTargets(); closeDaily();
+  const o = el("calAll");
+  if (!o.querySelector("iframe")) { const f = document.createElement("iframe"); f.src = CAL_URL; f.title = "Calendar"; o.appendChild(f); }
+  o.hidden = false;
+}
+function closeCal() { const o = el("calAll"); o.hidden = true; const f = o.querySelector("iframe"); if (f) f.remove(); }
+T.today.name.addEventListener("click", openCal);
+el("calClose").addEventListener("click", closeCal);
 el("daily").addEventListener("click", openDaily);
 el("dailyClose").addEventListener("click", closeDaily);
 setInterval(() => { DAILY_AT++; if (DAILY) paintDaily(); else if (DAILY_AT % 5 === 0) loadDaily().catch(() => {}); }, 12000);   /* nothing read yet: again every minute, not in 15 */
@@ -872,7 +937,7 @@ async function loadWalls() {
 }
 /* every 30 s from 03:55 to 20:10 New York on weekdays (the feed covers 04:00-20:00), every 5 minutes otherwise; the lights and the full
    screen are kept current every 5 s; the full screens go back to the Station by themselves (the TV has no hands): ALL NAMES after two
-   minutes untouched, BOUNCE TARGETS after ten unless he is inside it */
+   minutes untouched, BOUNCE TARGETS after ten unless he is inside it, the CALENDAR after two */
 const wallsHours = () => { const p = etParts(new Date()), m = (Number(p.hour) % 24) * 60 + Number(p.minute); return !/Sat|Sun/.test(p.weekday) && m >= 235 && m <= 1210; };
 let WALL_NEXT = 0;
 function wallsTick() {
@@ -883,13 +948,14 @@ function wallsTick() {
   if (!el("targetsAll").hidden && Date.now() - LAST_INPUT > 600000 && document.activeElement !== tf) closeTargets();
   const df = el("dailyAll").querySelector("iframe");
   if (!el("dailyAll").hidden && Date.now() - LAST_INPUT > 600000 && document.activeElement !== df) closeDaily();
+  if (!el("calAll").hidden && Date.now() - LAST_INPUT > 120000) closeCal();   /* the calendar: a glance, back after two minutes untouched */
 }
 paintLights();
 setTimeout(() => { wallsTick(); setInterval(wallsTick, 5000); }, 0);
 
 /* ---- the clock: every feed on its own cadence; a failed read keeps the last picture ---- */
 const guard = (fn) => () => fn().catch(() => {});
-const JOBS = [[loadVolume, 8000], [loadPairs, 30000], [loadRead, 60000], [loadEcon, 30000], [loadEarn, 120000], [loadScint, 20000], [loadAlerts, 20000], [loadMacro, 300000], [loadDaily, 900000]];
+const JOBS = [[loadVolume, 8000], [loadPairs, 30000], [loadRead, 60000], [loadEcon, 30000], [loadCal, 300000], [loadEarn, 120000], [loadScint, 20000], [loadAlerts, 20000], [loadMacro, 300000], [loadDaily, 900000]];
 for (const [fn, ms] of JOBS) { const g = guard(fn); g(); setInterval(g, ms); }
 
 /* ---- self-update: a new release reloads the page once nobody is touching it and no video is in use ----
@@ -904,7 +970,7 @@ el("videoFrame").addEventListener("load", watchVideoInput); watchVideoInput();
 const nightNY = () => { const h = +etParts(new Date()).hour % 24; return h >= 1 && h < 6; };
 /* 25 Nov: the video part is a page of its own (feed + player), so a release of it changed nothing in this file and the TV kept
    the old one (the no-Shorts release would not have reached it). Its file is watched too, as the old wall watches its panes. */
-const WATCH_FILES = [location.pathname, "/station-shells/scintilla-video-v1/"];
+const WATCH_FILES = [location.pathname, "/station-shells/scintilla-video-v1/", "/calendar/cal.js"];
 setInterval(guard(async () => {
   const tags = await Promise.all(WATCH_FILES.map(async (path) => {
     const r = await fetch(path, { method: "HEAD", cache: "no-store" });

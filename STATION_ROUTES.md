@@ -54,6 +54,7 @@ so a bare `/deck` reopens the last scene/cohort/page.
 | --- | --- | --- |
 | `/` | SCINTILLA · scene widgets | the Station's start: a plain visit goes to `/broadcast` (19 Nov); a visit with a query, or in a frame, to `/deck` |
 | `/broadcast` | SCINTILLA · The Station | the broadcast layout (19 Nov): video + relative volume over six identical tapes, one 1920×1080 stage scaled to the window |
+| `/calendar` | Station · calendar | the weeks ahead (20 Dec), Sunday to Saturday, New York time: world releases, his earnings and the markets session's catalyst list (`volume-pulse /api/catalysts`), each with what it moves; `?tv=1&bare=1` is the three-week view `/broadcast` opens from its CALENDAR tape; `?weeks=N`; reads only, public key |
 | `/deck` | SCINTILLA · The Station | the Station wall; `station.scintillahub.ai/` rewrites here |
 | `/station` | SCINTILLA STATION | PWA identity (`manifest.json`, `icon.svg`) |
 | `/station-ipad` | SCINTILLA · Station iPad | iPad companion wrapper; frames `/deck` with the paired link |
@@ -174,6 +175,7 @@ exactly how `/analytics` once ran without its provider boundary. Regenerated and
 | `/_vendor/supabase-js-2.112.3-umd.min.js` | `/deck`, `/chart` + its shell mirror, by script tag with a sha384 integrity attribute — the realtime SDK, VENDORED same-origin from the npm registry's own sha512-verified tarball (the old floating-@2 jsdelivr tag is gone) |
 | `/_vendor/lightweight-charts-4.1.3.standalone.production.js` | `/templates/sector-rotation.html` by script tag with a sha384 integrity attribute — vendored the same way (the old unhashed unpkg tag is gone; the retained rollback copy still uses unpkg, by ruling) |
 | `/deck/scenes.js` | `/deck` — the curated scene presets |
+| `/calendar/cal.js` | `/calendar` and `/broadcast`, by script tag — the calendar's one reading (20 Dec): econ_calendar, earnings_events and ticker_membership with the public key, plus the markets session's catalyst list; folds, weights, what each item moves, holidays. A TV page that fails to load it keeps its US tape as before; `/broadcast` watches this file for its self-update |
 | `/deck/detail.js` | `/deck` — expand-in-place: the overlay that mounts the detail shell over the wall, the per-device "+ rotation" queue, and the DETAIL/FUNDAMENTALS menu entries. Mounts on demand and REMOVES its frame on close |
 | `/station-shells/detail-v1/indicators.js` | `/station-shells/detail-v1`, by script tag — RSI, Williams %R, Stochastic, MACD and relative volume over the chart API's bars. Pure arithmetic: no fetch, no DOM, no clock |
 | `/station/manifest.json` | `/deck`, `/station` — PWA identity |
