@@ -140,7 +140,8 @@ test("the classifier reads YouTube's own lists and only ever adds a Shorts flag"
 
 test("the TV page reloads for a video-pane release too, under its own rule", () => {
   const page = read("broadcast/index.html");
-  assert.match(page, /const WATCH_FILES = \[location\.pathname, "\/station-shells\/scintilla-video-v1\/"\];/);
+  /* 20 Dec: and for a release of the calendar's reading (/calendar/cal.js), which the TV runs too */
+  assert.match(page, /const WATCH_FILES = \[location\.pathname, "\/station-shells\/scintilla-video-v1\/", "\/calendar\/cal\.js"\];/);
   assert.match(page, /if \(tags\.some\(\(t\) => !t\)\) return;/, "a missing tag decides nothing");
   assert.match(page, /\(idle > 120000 && !videoBusy\(\)\) \|\| \(nightNY\(\) && idle > 3600000\)\)\) location\.reload\(\)/, "the same reload rule");
 });
