@@ -109,16 +109,17 @@
     ["JP", /tankan/i, "TANKAN", 2, ["dollar"], "Tankan survey"],
     ["KR", /^(exports|imports|balance of trade)/i, "KREXP", 3, ["chips", "memory"], "Korea exports"],
     ["KR", /interest rate decision/i, "BOK", 2, ["dollar"], "Bank of Korea decision"],
-    ["KR", /^(inflation rate|cpi|gdp|industrial production)/i, "KRMAC", 1, ["chips"], null],
+    ["KR", /^industrial production/i, "KRIP", 1, ["chips"], null],   /* carries chip output and chip inventories */
+    ["KR", /^(inflation rate|cpi|gdp)/i, "KRMAC", 1, [], null],
     ["TW", /^(export orders|exports|imports|balance of trade)/i, "TWEXP", 2, ["chips", "ai_servers"], null],
-    ["TW", /^(gdp|interest rate decision)/i, "TWMAC", 1, ["chips"], null],
+    ["TW", /^(gdp|interest rate decision)/i, "TWMAC", 1, [], null],
     ["EU", /interest rate decision|deposit facility rate|main refinancing rate|^ecb press conference/i, "ECB", 2, ["rates"], "ECB decision"],
     ["EU", /^(core )?inflation rate|^cpi/i, "EUCPI", 2, ["rates"], "Euro area inflation"],
-    ["UK", /interest rate decision/i, "BOE", 2, ["rates"], "BoE decision"],
-    ["UK", /^boe /i, "BOETALK", 1, ["rates"], null],
+    ["UK", /interest rate decision|^boe mpc vote/i, "BOE", 2, ["rates"], "BoE decision"],   /* the vote count comes with the decision: one line */
+    ["UK", /^boe .*(speech|hearings)/i, "BOETALK", 1, ["rates"], null],                  /* its statistics (consumer credit, surveys) are not talk */
     ["UK", /^(core )?inflation rate|^cpi/i, "UKCPI", 1, ["rates"], null],
-    ["DE", /^inflation rate yoy$|^ifo |^zew /i, "DEMAC", 1, ["rates"], null]];
-  const DEFAULT_MOVES = { US: ["rates"], CN: ["china"], JP: ["dollar"], KR: ["chips"], TW: ["chips"], EU: ["rates"], UK: ["rates"], DE: ["rates"] };
+    ["DE", /^inflation rate yoy$|^ifo |^zew /i, "DEMAC", 1, [], null]];
+  /* "→ what it moves" only where there is a real line to his markets; a release we only list (weight 1, no rule) claims nothing */
   const COUNTRIES = ["US", "CN", "JP", "KR", "TW", "EU", "UK", "DE"];
   const HEAD = /^(inflation rate yoy|non ?farm payrolls|gdp growth rate|nbs manufacturing pmi|exports yoy|retail sales mom|fed interest rate decision|interest rate decision|core pce price index yoy|producer price index yoy|ism manufacturing pmi|ism services pmi|existing home sales$|new home sales$|durable goods orders mom|initial jobless claims|balance of trade|loan prime rate 1y|export orders yoy)/i;
   const IMPACT = { High: 3, Medium: 2, Low: 1, None: 0 };
@@ -158,8 +159,8 @@
       const ru = ruleFor(r.country, base);
       let fam, w, moves, name;
       if (ru) { fam = ru[2]; w = ru[3]; moves = ru[4]; name = ru[5]; }
-      else if (r.country === "US") { if (r.impact !== "High" && r.impact !== "Medium") continue; fam = famBase(base); w = r.impact === "High" ? 2 : 1; moves = ["rates"]; name = null; }
-      else if (r.impact === "High") { fam = famBase(base); w = 1; moves = DEFAULT_MOVES[r.country] || []; name = null; }
+      else if (r.country === "US") { if (r.impact !== "High" && r.impact !== "Medium") continue; fam = famBase(base); w = r.impact === "High" ? 2 : 1; moves = w === 2 ? ["rates"] : []; name = null; }
+      else if (r.impact === "High") { fam = famBase(base); w = 1; moves = []; name = null; }
       else continue;
       if (w === 1 && r.impact === "Low" && r.country !== "TW") continue;
       if (/powell/i.test(base)) name = "Powell speaks";
