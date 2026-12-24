@@ -47,8 +47,9 @@ test("what he does not use is gone: no lens charts, no sliders, no FAVORITES str
   for (const gone of ["lens-v1", "x-v2", "tapes-v1", "FAVORITES", "rvol"]) assert.ok(!code.includes(gone), gone);
 });
 
+/* 21 Dec 2026: the market-wide volume panel (/api/heartbeat) gave its place to COMING UP - those numbers are on his floating bubble */
 test("each tape reads its own source, read-only, with the public key", () => {
-  for (const src of ["news_reads?", "econ_calendar?", "earnings_events?", "scintillas?", "rpc/\" + fn", "\"station_tape_alerts\"", "/api/heartbeat", "/api/ratios", "station_macro?", "prediction_market_latest?"]) assert.ok(page.includes(src), src);
+  for (const src of ["news_reads?", "econ_calendar?", "earnings_events?", "scintillas?", "rpc/\" + fn", "\"station_tape_alerts\"", "/api/ratios", "station_macro?", "prediction_market_latest?"]) assert.ok(page.includes(src), src);
   assert.match(page, /when: "Polymarket"/, "the Fed odds say where they come from - never called FedWatch");
   assert.doesNotMatch(page, /service_role|SERVICE_ROLE/);
 });

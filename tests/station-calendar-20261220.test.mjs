@@ -137,7 +137,7 @@ test("the page: read-only with the public key, every outside word escaped, a hol
   assert.match(page, /<script src="\/calendar\/cal\.js"><\/script>/);
 });
 
-test("the TV: its first tape is the CALENDAR - world must-sees, the catalyst list, LATER - and its label opens three weeks", () => {
+test("the TV: its first tape is the CALENDAR - the next days' world must-sees - and its label opens three weeks", () => {
   assert.match(tv, /<script src="\/calendar\/cal\.js"><\/script>/);
   assert.match(tv, /\{ key: "today", label: "Calendar →" \}/);
   assert.match(tv, /const CAL_URL = "\/calendar\/\?tv=1&bare=1";/);
@@ -145,7 +145,35 @@ test("the TV: its first tape is the CALENDAR - world must-sees, the catalyst lis
   assert.match(tv, /if \(!el\("calAll"\)\.hidden && Date\.now\(\) - LAST_INPUT > 120000\) closeCal\(\);/, "back to the Station by itself: the TV has no hands");
   assert.match(tv, /\[loadCal, 300000\]/);
   assert.match(tv, /const WATCH_FILES = \[location\.pathname, "\/station-shells\/scintilla-video-v1\/", "\/calendar\/cal\.js"\];/, "a release of the reading reaches the TV");
-  assert.match(tv, /if \(x\.src === "earn" \|\| \(x\.region === "US" && \(x\.kind === "data" \|\| x\.kind === "central_bank"\)\)\) continue;/, "no US release twice, no report twice");
-  assert.match(tv, /const CAL_DAYS = 35, CAL_LATER_N = 6;/, "LATER: the next six must-see items, up to five weeks out");
-  assert.match(tv, /title: "reports: " \+ g\.xs\.map/, "a day's reports are one LATER item, so they cannot push a Fed decision out");
+  assert.match(tv, /if \(at >= w0 && at <= w1 && !\(x\.src === "earn" \|\| \(x\.region === "US" && \(x\.kind === "data" \|\| x\.kind === "central_bank"\)\)\)\)/, "no US release twice, no report twice");
+  assert.match(tv, /setTape\("today", timeline, "", false, "no releases in the next days"\);/, "the weeks ahead are in COMING UP, not on the tape");
+  assert.doesNotMatch(tv, /LATER_MARK|CAL_LATER_N/);
+});
+
+/* 21 Dec 2026. Alan, 20 Dec ~23:45 ET (relayed by the markets session): the Station "a little bit more for ... just checking in and
+   reminders", the live numbers on his floating bubble. The market-wide volume panel (the bubble's own numbers) gives its place to COMING UP */
+test("COMING UP: the next must-sees with how long until each, in the volume panel's place; the lights by name stay", () => {
+  assert.match(tv, /<div id="coming" title="tap: the whole calendar">/);
+  assert.match(tv, /<span class="lab">Coming up →<\/span><span class="lab dim">New York time<\/span>/);
+  assert.match(tv, /el\("coming"\)\.addEventListener\("click", openCal\);/, "a tap opens the whole calendar");
+  assert.match(tv, /<div id="walls">/, "the lights by name stay: the bubble does not show names");
+  assert.doesNotMatch(tv, /loadVolume|drawChart|id="volNow"|\/api\/heartbeat/, "the bubble's numbers are not drawn twice");
+  assert.match(tv, /const CAL_DAYS = 35, COMING_N = 5;/);
+  assert.match(tv, /title: "reports: " \+ g\.xs\.map/, "a day's reports are one line, so they cannot push a Fed decision out");
+  assert.match(tv, /while \(mv\.length && l2\.scrollWidth > l2\.clientWidth \+ 1\)/, "what it moves: as many as fit, never a word cut in half");
+  assert.match(tv, /while \(list\.children\.length > 1 && list\.scrollHeight > list\.clientHeight \+ 1\) list\.lastElementChild\.remove\(\);/, "a fixed box: what does not fit waits");
+  assert.match(tv, /setInterval\(\(\) => \{ try \{ renderComing\(\); \} catch \(e\) \{\} \}, 60000\);/, "the countdowns move every minute");
+  /* the countdown words, run as written in the page */
+  const fn = tv.slice(tv.indexOf("function untilText(x, now) {"), tv.indexOf("\nfunction renderComing() {"));
+  const until = vm.runInContext("(" + fn.replace("function untilText", "function") + ")", vm.createContext({ window: { StationCal: C }, Math, Date }));
+  const now = Date.parse("2026-12-21T05:05:00Z");   /* Mon 21 Dec 00:05 ET */
+  const at = (iso, day) => plain(until({ at: Date.parse(iso), day }, now)), day = (d) => plain(until({ at: null, day: d }, now));
+  assert.deepEqual(at("2026-12-21T21:00:00Z", "2026-12-21"), ["in 16 h", "soon"], "the House vote, Monday 16:00");
+  assert.deepEqual(at("2026-12-22T08:00:00Z", "2026-12-22"), ["tomorrow", "soon"], "Taiwan's export orders, Tuesday 03:00");
+  assert.deepEqual(at("2026-12-23T13:30:00Z", "2026-12-23"), ["in 2 days", ""], "PCE, Wednesday 08:30");
+  assert.deepEqual(at("2026-12-21T05:25:00Z", "2026-12-21"), ["in 20 min", "soon"]);
+  assert.deepEqual(at("2026-12-21T04:55:00Z", "2026-12-21"), ["just out", "out"]);
+  assert.deepEqual(day("2026-12-21"), ["today", "soon"]);
+  assert.deepEqual(day("2026-12-22"), ["tomorrow", "soon"]);
+  assert.deepEqual(day("2027-01-07"), ["in 17 days", ""]);
 });
