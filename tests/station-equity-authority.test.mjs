@@ -71,7 +71,7 @@ test("neither surface claims a legacy equity table as authority in what it says"
   }
   /* And both must say what the authority actually is. */
   for (const [name, source] of Object.entries({ "/analytics":analytics, "/health":health })) {
-    assert.match(source, /scintilla-massive-chart-api/, `${name} names the provider contract`);
+    assert.match(source, /chart-api/, `${name} names the provider contract`);
     assert.match(source, /\/quotes/, `${name} names the quote endpoint`);
     assert.match(source, /\/geiger/, `${name} names the geiger endpoint`);
   }
@@ -102,7 +102,7 @@ test("/health grades the legacy tables as the non-equity lane, under a true labe
   for (const kept of ["ticker_cohorts", "hub_favorites", "earnings_events", "econ_calendar", "youtube_feed"])
     assert.match(stock, new RegExp(`t: "${kept}"`), `${kept} is an explicit non-equity lane and must remain`);
   /* And an equity lane must exist, asked of the contract that owns it. */
-  assert.match(health, /const PROVIDER_API = "https:\/\/scintilla-massive-chart-api\.fly\.dev";/);
+  assert.match(health, /const PROVIDER_API = "https:\/\/wadinxqplrggagkvrdag\.supabase\.co\/functions\/v1\/chart-api";/);
   assert.match(health, /const EQUITY_LANES = \[/);
   assert.match(health, /async function runEquity\(\)/);
 });

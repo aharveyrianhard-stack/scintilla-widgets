@@ -13,9 +13,9 @@ const fn = (src, name) => grab(src, new RegExp("\\n(?:export )?(?:async )?functi
 /* the pure rules, run as written */
 const pure = (src, name) => { const body = grab(src, new RegExp("export function " + name + "\\([\\s\\S]*?\\n(?=export |const |let |/\\*|function )"), name).replace(/^export /, ""); return new Function("TFS", "LISTS", body + "\nreturn " + name + ";")(["1m", "5m", "15m", "30m", "1h", "1D"], ["radar", "macro", "mine"]); };
 
-test("W12 · the lenses: a timeframe switch for the bars (1m 5m 15m 30m 1h 1D, remembered, 5m the default); RADAR and MACRO always, MINE a chip he opens and never the default", () => {
+test("W12 · the lenses: a timeframe switch for the bars (5m 15m 30m 1h 1D, remembered, 5m the default); RADAR and MACRO always, MINE a chip he opens and never the default", () => {
   assert.match(lens, /const MINE_ON_KEY = "station\.lenses\.mineOn", TF_KEY = "station\.lenses\.tf";/);
-  assert.match(lens, /const TFS = Object\.freeze\(\["1m", "5m", "15m", "30m", "1h", "1D"\]\);/);
+  assert.match(lens, /const TFS = Object\.freeze\(\["5m", "15m", "30m", "1h", "1D"\]\);/);
   const tfOf = pure(lens, "tfOf"), mineOnOf = pure(lens, "mineOnOf");
   assert.equal(tfOf("", ""), "5m", "5m by default"); assert.equal(tfOf("15m", ""), "15m", "remembered"); assert.equal(tfOf("15m", "1h"), "1h", "the address wins"); assert.equal(tfOf("1d", ""), "1D"); assert.equal(tfOf("7m", ""), "5m", "nonsense is 5m");
   assert.equal(mineOnOf("", ""), false, "MINE is never the default"); assert.equal(mineOnOf("1", ""), true, "remembered open"); assert.equal(mineOnOf("", "mine"), true, "?list=mine opens it");

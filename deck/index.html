@@ -1453,13 +1453,13 @@ function widgetsSrcOf(stored, urlValue, index) {
   return WIDGETS_SRC_DEFAULT[index] || "tv";
 }
 function widgetsSrc(index) { return widgetsSrcOf(remembered(WIDGETS_SRC_KEY + (index + 1)), QS.get("chart" + (index + 1)), index); }
-const WIDGETS_CHARTS = 2, WIDGETS_TFS = Object.freeze(["1", "5", "15", "30", "60", "D"]), WIDGETS_TF_DEFAULT = Object.freeze(["5", "30"]);
+const WIDGETS_CHARTS = 2, WIDGETS_TFS = Object.freeze(["5", "15", "30", "60", "D"]), WIDGETS_TF_DEFAULT = Object.freeze(["5", "30"]);
 const WIDGETS_TAPE_PX = 66;   /* W1C: the stacked cell - ticker, percent, price - and the line beside them */
 /* W7 (22 Oct, Alan: "I don't want to be able to change independently the time frames of each chart. Charts synced in every way except
    ticker"): ONE timeframe and ONE clouds switch for both charts (station.widgets.tf, station.widgets.clouds), on a control row above them;
    the per-chart keys of W1 stay readable as the first value. Each chart keeps its own ticker (a visible box on each). */
 const WIDGETS_TF_ONE_KEY = "station.widgets.tf", WIDGETS_CLOUDS_KEY = "station.widgets.clouds";
-const WIDGETS_TF_LABEL = Object.freeze({ "1": "1m", "5": "5m", "15": "15m", "30": "30m", "60": "1h", "D": "1D" });
+const WIDGETS_TF_LABEL = Object.freeze({ "5": "5m", "15": "15m", "30": "30m", "60": "1h", "D": "1D" });
 function widgetsTfOne() { const one = remembered(WIDGETS_TF_ONE_KEY); if (WIDGETS_TFS.includes(one)) return one; const first = remembered(WIDGETS_TF_KEY + "1"); return WIDGETS_TFS.includes(first) ? first : "5"; }
 function widgetsClouds() { return remembered(WIDGETS_CLOUDS_KEY) !== "0"; }
 function widgetsChoice(stored, urlValue) {
@@ -3131,7 +3131,7 @@ function paintMarketStatus() {
      It used to be re-read from a `delayed` that only ever existed inside chartDataSummary's
      own scope: a ReferenceError on every fully healthy paint, so the header could show any
      state except the healthy one, and froze on whatever it last said while degraded. */
-  const fresh = ageSec < 90;
+  const fresh = ageSec < 180;   /* prices arrive once a minute (30 Dec 2026) */
   n.textContent = (fresh ? "LIVE" : "DATA") + " · " + age + " · " +
     at.toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" }) +
     (unstamped.length ? " · " + unstamped.length + " untimed" : "");
@@ -3813,7 +3813,7 @@ function dockAutoHideOn() {
   return v == null ? true : v === "1";
 }
 /* ---- 1 Nov: the lens controls on the dock. The frame holds the state and says it after every change (SCINTILLA_LENS_STATE); these chips only ask. ---- */
-const LENS_TF_CHIPS = Object.freeze(["1m", "5m", "15m", "30m", "1h", "1D"]);
+const LENS_TF_CHIPS = Object.freeze(["5m", "15m", "30m", "1h", "1D"]);   /* 1m left on 30 Dec 2026 with the minute bars */
 let LENS_DOCK = { tf:"5m", style:"bars", mineOn:false, mine:null, note:"" };
 function tellLens(msg) { const f = document.querySelector("#wgLensTape iframe"); if (f && f.contentWindow) { try { f.contentWindow.postMessage(msg, location.origin); } catch (_) {} } }
 function paintLensDock() {

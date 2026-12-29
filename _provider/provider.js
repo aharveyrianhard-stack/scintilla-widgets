@@ -26,7 +26,10 @@
 */
 (function () {
   'use strict';
-  var API = 'https://scintilla-massive-chart-api.fly.dev';
+  /* 30 Dec 2026 - the chart service lives in our own database (function chart-api). Alan, 29 Dec: "Fly can go completely", "we're
+     replacing massive in general with the FMP". Same routes, same shapes; prices once a minute; every answer names its source.
+     Undo: put https://scintilla-massive-chart-api.fly.dev back here (while the Fly machines still exist). */
+  var API = 'https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api';
 
 /* SESSION-FRESHNESS BEGIN — identical copy in Hub index.html and Station _provider/provider.js; keep byte-identical */
 /* A DAILY INDICATOR IS CURRENT WHEN IT BELONGS TO THE LAST SESSION THAT SHOULD HAVE SETTLED.
@@ -568,7 +571,7 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
       /* Ownership is stable instrument identity, independent of Geiger readiness. The
          canonical set comparison below remains mandatory; quotes and charts must not wait
          for a score publication. The Geiger reader checks its own Equalizer separately. */
-      if (j.provider !== 'MASSIVE' || j.count !== syms.length ||
+      if (typeof j.provider !== 'string' || !j.provider || j.count !== syms.length ||
           !/^[a-f0-9]{64}$/.test(String(j.universe_sha256 || '')))
         return fail('universe contract not accepted', syms.length);
 
@@ -702,14 +705,14 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
      when it is warm AND covers every requested symbol; otherwise the answer is built from the
      response actually received, and anything it did not carry is reported as missing. */
   function quotes (syms, signal) {
-    var batch = syms.slice(0, 400);
+    var batch = syms.slice(0, 700);   /* the route's own limit since 30 Dec 2026; it was 400 against a universe of 590 */
     if (!batch.length) return Promise.resolve({ map: {}, missing: [], truncated: false });
     var truncated = syms.length > batch.length;
     var now = Date.now();
     /* Warm means EVERY requested symbol is individually within the window - not that the map
        as a whole was touched recently. */
     var covered = batch.every(function (s) {
-      return (s in qCache.map) && (now - (qCache.at[s] || 0) < 5000);
+      return (s in qCache.map) && (now - (qCache.at[s] || 0) < 15000);   /* prices change once a minute (30 Dec 2026); it was 5 s */
     });
     if (covered) {
       var warm = {};
@@ -774,7 +777,7 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
         throw transportError('provider geiger detail incomplete for ' + sym, url, null);
       }
       if (!equalizerAccepted(j.equalizer_receipt_sha256) ||
-          !Array.isArray(j.participating_rungs) || j.participating_rungs.length !== 8) {
+          !Array.isArray(j.participating_rungs) || !j.participating_rungs.length) {   /* the Equalizer's own list, however long: 8 was its length in September, 7 today */
         S.equalizer_accepted = false;
         throw transportError('provider geiger detail contract not accepted', url, null);
       }
@@ -955,7 +958,7 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
       if (missing.length || res.truncated) {
         missing.forEach(function (sym) { S.clearAbsence(sym, null); });
         throw transportError('provider quotes batch incomplete: ' +
-          (res.truncated ? 'request exceeded the 400-symbol batch limit' : missing.join(',')),
+          (res.truncated ? 'request exceeded the 700-symbol batch limit' : missing.join(',')),
           API + '/quotes', null);
       }
       var malformed = symbols.filter(function (sym) { return quoteIsMalformed(qm[sym]); });
@@ -1419,6 +1422,8 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
   };
 
   function validateMassiveIndicatorSnapshot (ticker, payload) {
+    /* the service says by name that it has no minute indicators (they ended with the minute bars, 31 Dec 2026) */
+    if (payload && typeof payload.absence === 'string' && payload.absence) throw S.absenceError(payload.absence, ticker, 'minute');
     if (!payload || payload.schema_version !== 'scintilla.provider-current-indicators.v1' ||
         payload.provider !== 'MASSIVE' || payload.symbol !== ticker || payload.timeframe !== 'minute' ||
         payload.adjusted !== true || payload.series_type !== 'close' ||

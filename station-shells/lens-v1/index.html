@@ -196,7 +196,7 @@ const LIST_KEY = "station.lenses.list", MINE_KEY = "station.lenses.mine";
 const LISTS = ["radar", "macro", "mine"];
 /* W12: RADAR and MACRO always; MINE a third set he opens (remembered), never the default. The bars' timeframe, remembered, 5m the default. */
 const MINE_ON_KEY = "station.lenses.mineOn", TF_KEY = "station.lenses.tf";
-const TFS = Object.freeze(["1m", "5m", "15m", "30m", "1h", "1D"]);
+const TFS = Object.freeze(["5m", "15m", "30m", "1h", "1D"]);   /* 1m left on 30 Dec 2026 with the minute bars */
 const TF_API = Object.freeze({ "1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h", "1D": "1d" });
 export function tfOf(stored, urlValue) { const u = String(urlValue || "").replace(/^1d$/, "1D"), st = String(stored || "").replace(/^1d$/, "1D"); return TFS.includes(u) ? u : TFS.includes(st) ? st : "5m"; }
 export function mineOnOf(stored, urlList) { return urlList === "mine" || stored === "1"; }
@@ -261,7 +261,7 @@ const OFF_TF = Object.freeze({ "1m": "1min", "5m": "5min", "15m": "15min", "30m"
    its own end), so the boxes move from name to name as the candles come in. US stocks and ETFs only: futures, crypto, rates, FX and the
    put/call and breadth lenses have no 09:30-16:00 day. The usual ranges are read once a day (10 sessions of 5-minute bars) and kept on this
    machine; the live read is the last three bars of every name in one request, once a minute and just after each 5-minute close. */
-const CHART_API = "https://scintilla-massive-chart-api.fly.dev";   /* the provider's own API (_provider/provider.js) */
+const CHART_API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api";   /* the provider's own API (_provider/provider.js) */
 /* 19 Nov ~12:00 (Alan): "5 minute candles can be a little bit too crazy ... let's do it on 10." - 10-minute candles; the usual ranges and the
    kept list moved to new keys so the morning's 5-minute numbers are never mixed in. "The objective of this is just for me to be aware. Just know
    that it happened." - the boxes stay quiet awareness; the tapes' list box came off again (it took a place in the rotation). */

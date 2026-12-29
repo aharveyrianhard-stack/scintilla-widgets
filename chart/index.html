@@ -4097,7 +4097,7 @@ function paintLiveStatus(host, quote) {
   const age = observedAt == null ? null : Date.now() - observedAt;
   /* Freshness is a claim about time. With no observation time there is no claim to make, so
      the badge is not fresh - and it is not stale either; it simply says the time is unknown. */
-  const fresh = age != null && age < 90000;
+  const fresh = age != null && age < 180000;   /* prices arrive once a minute (30 Dec 2026) */
   badge.dataset.fresh = hasQuote && fresh ? "1" : "0";
   badge.dataset.untimed = hasQuote && observedAt == null ? "1" : "0";
   const dayRef = chDayRef(host);   /* the line's own baseline, so badge and line cannot disagree */

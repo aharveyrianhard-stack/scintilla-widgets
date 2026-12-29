@@ -338,7 +338,7 @@ test("cold quotes and candles remain available while Geiger explicitly returns n
 
 test("the independent universe still fails closed for wrong identity and unavailable canonical membership", async () => {
   const map = symbols();
-  for (const altered of [{ provider:"OTHER" }, { count:363 }, { universe_sha256:"bad" }]) {
+  for (const altered of [{ provider:"" }, { provider:null }, { count:363 }, { universe_sha256:"bad" }]) {
     const w = load(() => response({ ...universePayload(map), ...altered }), async () => canonicalRows(map));
     await assert.rejects(() => w.SC_PROVIDER.equityQuotes(["AAPL"]), /universe contract not accepted/);
     assert.equal(w.SC_PROVIDER.ownership.verified, false);

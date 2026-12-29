@@ -35,7 +35,7 @@ test("W8 · the right chart's list: TARGETS by default, MINE · RADAR · MACRO o
 
 test("W8 · synced in every way except the ticker: one timeframe row and CLOUDS for both charts, each its own ticker", () => {
   const A = pairApi();
-  assert.deepEqual(plain(A.TFS), ["1m", "5m", "15m", "30m", "1h", "1D"]);
+  assert.deepEqual(plain(A.TFS), ["5m", "15m", "30m", "1h", "1D"]);
   assert.equal(A.tfChoice(null, null), "5m"); assert.equal(A.tfChoice("1h", null), "1h"); assert.equal(A.tfChoice("1h", "15m"), "15m");
   assert.match(fnOf(pair, "setTf"), /for \(const s of SIDES\) if \(!\(s\.item && s\.item\.daily && !s\.manual\)\) post\(s, \{ sc:"chart", tf \}\);/, "both charts (the put/call's daily turn keeps 1D)");
   assert.match(fnOf(pair, "setClouds"), /for \(const s of SIDES\) post\(s, \{ sc:"chart", clouds:PAIR\.clouds \}\);/);
