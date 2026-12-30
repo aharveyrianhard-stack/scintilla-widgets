@@ -3172,7 +3172,7 @@ window.addEventListener("message", (event) => {
      the slot's address kept in step so a later re-point does not undo it. The symbol is the deck's own box's business. */
   /* W7: the lens frame hands back the Hub's RVol for the names the tape asked for */
   if (event.data?.type === "SCINTILLA_RVOL") {
-    const map = event.data.rvol || {};
+    const map = event.data.rvol || {}; TAPES.rvol.clear();   /* each message is the whole read: a name without a number has none (before the open), not yesterday's */
     for (const [t, v] of Object.entries(map)) { const c = CLEAN(t); if (c && Number.isFinite(+v)) TAPES.rvol.set(c, +v); }
     /* W12: each name's usual day (the lens frame's read: the Hub's usual_day_60, the same number the live charts flash on) - for the flash */
     for (const [t, v] of Object.entries(event.data.usual || {})) { const c = CLEAN(t); if (c && Number.isFinite(+v)) TAPES.usual.set(c, +v); }
