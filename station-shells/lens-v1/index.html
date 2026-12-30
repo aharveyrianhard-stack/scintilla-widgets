@@ -196,7 +196,7 @@ const LIST_KEY = "station.lenses.list", MINE_KEY = "station.lenses.mine";
 const LISTS = ["radar", "macro", "mine"];
 /* W12: RADAR and MACRO always; MINE a third set he opens (remembered), never the default. The bars' timeframe, remembered, 5m the default. */
 const MINE_ON_KEY = "station.lenses.mineOn", TF_KEY = "station.lenses.tf";
-const TFS = Object.freeze(["1m", "5m", "15m", "30m", "1h", "1D"]);
+const TFS = Object.freeze(["5m", "15m", "30m", "1h", "1D"]);   /* 1m left on 30 Dec 2026 with the minute bars */
 const TF_API = Object.freeze({ "1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h", "1D": "1d" });
 export function tfOf(stored, urlValue) { const u = String(urlValue || "").replace(/^1d$/, "1D"), st = String(stored || "").replace(/^1d$/, "1D"); return TFS.includes(u) ? u : TFS.includes(st) ? st : "5m"; }
 export function mineOnOf(stored, urlList) { return urlList === "mine" || stored === "1"; }
@@ -245,6 +245,11 @@ export function rowsForSets(rows, counts) {
 const MACRO = Object.freeze(["SPY", "QQQ", "ANT", "ESUSD", "NQUSD", "VIX", "PCC", "ADVDEC", "CLUSD", "US10Y", "BTCUSD", "GCUSD", "DXUSD"]);
 const NAMES = Object.freeze({ SPY: "S&P 500 ETF", QQQ: "NASDAQ 100 ETF", ANT: "ANTHROPIC · IPO 83", ESUSD: "S&P FUT", NQUSD: "NASDAQ FUT", VIX: "VIX", PCC: "PUT/CALL · daily", ADVDEC: "ADVANCE / DECLINE", CLUSD: "OIL", US10Y: "10-YEAR", BTCUSD: "BITCOIN", GCUSD: "GOLD", DXUSD: "DOLLAR" });
 const DAILY_ONLY = Object.freeze({ PCC: true });   /* the API serves the ratio daily only */
+/* 30 Dec 2026: a line the price source no longer serves gives its place in MACRO to what stands in for it (the provider client's list, learnt
+   from /macro): oil -> USO, Nasdaq futures -> QQQ (already in the row), the 10-year -> its official daily close on daily bars, named so. */
+const dayOnly = (t) => !!DAILY_ONLY[t] || !!(window.SC_PROVIDER && SC_PROVIDER.isDailyOnly && SC_PROVIDER.isDailyOnly(t));
+const macroNow = () => window.SC_PROVIDER && SC_PROVIDER.servedNames ? SC_PROVIDER.servedNames(MACRO) : MACRO;
+const nameOf = (t) => t === "USO" ? "OIL · USO fund" : NAMES[t] ? NAMES[t] + (!DAILY_ONLY[t] && dayOnly(t) ? " · daily" : "") : "";
 const NUMBER_LENS = Object.freeze({ ADVDEC: true });
 /* 19 Nov 2026: a name the chart API does not track yet (a new listing: ANT) is priced by FMP through the station-offlist function - the quote
    every 15 s in the trading hours (every 5 min overnight), its bars every minute - until it is admitted to the universe the normal way (that
@@ -261,7 +266,7 @@ const OFF_TF = Object.freeze({ "1m": "1min", "5m": "5min", "15m": "15min", "30m"
    its own end), so the boxes move from name to name as the candles come in. US stocks and ETFs only: futures, crypto, rates, FX and the
    put/call and breadth lenses have no 09:30-16:00 day. The usual ranges are read once a day (10 sessions of 5-minute bars) and kept on this
    machine; the live read is the last three bars of every name in one request, once a minute and just after each 5-minute close. */
-const CHART_API = "https://scintilla-massive-chart-api.fly.dev";   /* the provider's own API (_provider/provider.js) */
+const CHART_API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api";   /* the provider's own API (_provider/provider.js) */
 /* 19 Nov ~12:00 (Alan): "5 minute candles can be a little bit too crazy ... let's do it on 10." - 10-minute candles; the usual ranges and the
    kept list moved to new keys so the morning's 5-minute numbers are never mixed in. "The objective of this is just for me to be aware. Just know
    that it happened." - the boxes stay quiet awareness; the tapes' list box came off again (it took a place in the rotation). */
@@ -343,7 +348,7 @@ export function mineRemove(list, t) { const c = CLEAN(t); return list.filter((x)
 export function listNames(rows) { const seen = new Set(), out = []; for (const row of (rows || []).slice().sort((a, b) => (Number(a && a.position) || 0) - (Number(b && b.position) || 0))) { const t = CLEAN(row && row.ticker); if (t && !seen.has(t)) { seen.add(t); out.push(t); } } return out.slice(0, MAX_LENSES); }
 let LIST = listChoice(remembered(LIST_KEY), QS.get("list"), TAPE);   /* kept for the memory's sake; W12 shows every set */
 let MINE_ON = mineOnOf(remembered(MINE_ON_KEY), QS.get("list")), TF = tfOf(remembered(TF_KEY), QS.get("tf"));
-const lensTf = (t) => DAILY_ONLY[t] ? "1d" : TF_API[TF];
+const lensTf = (t) => dayOnly(t) ? "1d" : TF_API[TF];
 /* ---- W15 (26 Oct 2026, coordinator): HIS VWAP ON EVERY LENS ----------------------------------------------------------------------
    Alan: "cover the chart area of the two charts with context lenses, but with the VWAP … I see that's like proper support resistance
    … of the intraday, in the very short term." The live chart's VWAP exactly (live-v1 W5 = his TradingView): anchored at his session's
@@ -422,7 +427,7 @@ const DAILY = new Map();
 function setClouds(on) { CLOUDS_ON = !!on; remember(CLOUDS_KEY, CLOUDS_ON ? "1" : "0"); postLensState(); drawAll(); if (CLOUDS_ON) readDaily(); }
 async function readDaily() {
   const P = window.SC_PROVIDER, SC = window.SC_CLOUDS; if (!CLOUDS_ON || !P || !SC || document.hidden) return;
-  const want = names().filter((t) => !NUMBER_LENS[t] && !DAILY_ONLY[t] && (!DAILY.has(t) || Date.now() - DAILY.get(t).at > DAILY_MS));
+  const want = names().filter((t) => !NUMBER_LENS[t] && !dayOnly(t) && (!DAILY.has(t) || Date.now() - DAILY.get(t).at > DAILY_MS));
   for (let i = 0; i < want.length; i += 6) await Promise.all(want.slice(i, i + 6).map(async (t) => {
     try {
       const payload = await P.marketCandles(t, "1d", { limit: 400 });
@@ -466,7 +471,7 @@ let MINE = mineOf(remembered(MINE_KEY)), mineAt = 0;   /* W4: a copy of the data
 let RADAR = [], radarAt = 0;
 const S = { quotes: new Map(), bars: new Map(), rvol: new Map(), rvolPrev: new Map(), usual: new Map(), breadth: null, quotesAt: 0, barsAt: 0, rvolAt: 0, breadthAt: 0, usualAt: 0, busyQ: false, busyB: false, busyR: false, busyBr: false, busyU: false };
 function sets() { return MINE_ON ? ["radar", "macro", "mine"] : ["radar", "macro"]; }
-function setNames(s) { return (s === "macro" ? MACRO : s === "mine" ? MINE : RADAR).slice(0, MAX_LENSES); }
+function setNames(s) { return (s === "macro" ? macroNow() : s === "mine" ? MINE : RADAR).slice(0, MAX_LENSES); }
 function names() { const seen = new Set(), out = []; for (const s of sets()) for (const t of setNames(s)) if (!seen.has(t)) { seen.add(t); out.push(t); } return out; }
 const PG = { apikey: ANON, Authorization: "Bearer " + ANON };
 async function pgRead(path) { const r = await fetch(SB + "/rest/v1/" + path, { headers: PG }); if (!r.ok) throw new Error("pg " + r.status); return r.json(); }
@@ -497,7 +502,7 @@ async function mineDelete(t) {
 /* ---- the chips ---- */
 function paintChips() {
   const box = el("chips"); box.innerHTML = "";
-  const count = { radar: RADAR.length, macro: MACRO.length, mine: MINE.length };
+  const count = { radar: RADAR.length, macro: macroNow().length, mine: MINE.length };
   for (const l of LISTS) {
     const on = l !== "mine" || MINE_ON;
     const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (on ? " on" : "") + (l === "mine" ? "" : " fixed"); b.dataset.set = l;
@@ -538,7 +543,7 @@ function paintSet(force) {
      the cells are updated in place; only a changed list, a changed row count or a changed style rebuilds */
   /* W12: every set on screen - RADAR then MACRO (then MINE when open); the tape's rows dealt to the sets, the grid with a head per set */
   const groups = onceAcrossSets(sets().map((s) => ({ s, names: setNames(s) })));   /* W15c: a name once */
-  const key = sets().join("+") + "|" + ROWS + "|" + list.join(",");
+  const key = sets().join("+") + "|" + ROWS + "|" + list.map((t) => dayOnly(t) ? t + "*" : t).join(",");
   if (!force && key === SET_KEY && box.firstChild) return;
   SET_KEY = key; box.innerHTML = "";
   if (!list.length) { box.innerHTML = '<div class="msg">' + (!radarAt ? "reading the radar list…" : "nothing on these lists") + "</div>"; return; }
@@ -557,7 +562,7 @@ function paintSet(force) {
     const d = document.createElement("div"); d.className = "lens"; d.dataset.t = t; d.dataset.set = setName; d.setAttribute("role", "listitem");
     d.innerHTML = '<div class="head"><span class="tk"></span><span class="px">—</span><span class="pc"></span></div>' + ('<span class="nm"></span><span class="rv" title="relative volume: this name\'s pace against its usual day (the Hub\'s RVol) - the tube, 3× the end"><i></i><em>—</em></span>') + (NUMBER_LENS[t] ? '<div class="num"><b>—</b><span></span><small>advancers / decliners</small></div>' : '<canvas></canvas>') + '<span class="why"></span><span class="un"></span><span class="bc"></span><button type="button" class="rm" title="remove from MINE">×</button>';
     d.querySelector(".tk").textContent = t === "ADVDEC" ? "ADV/DEC" : t;
-    if (NAMES[t]) d.querySelector(".nm").textContent = NAMES[t]; else if (TAPE && !rowsForSets(ROWS, sets().map(() => 1))) d.querySelector(".nm").textContent = setName;
+    if (nameOf(t)) d.querySelector(".nm").textContent = nameOf(t); else if (TAPE && !rowsForSets(ROWS, sets().map(() => 1))) d.querySelector(".nm").textContent = setName;
     if (!seen.has("first|" + setName)) { seen.add("first|" + setName); d.classList.add("setfirst"); }   /* W12C: the set's first cell carries its name */
     if (setName !== "mine") d.querySelector(".rm").hidden = true;
     d.addEventListener("click", (e) => { if (e.target.closest(".rm")) return; try { parent.postMessage({ type: "SCINTILLA_LENS_OPEN", ticker: t }, location.origin); } catch (_) {} });
@@ -607,7 +612,7 @@ function paintCells(first) {
   }
   /* W12: the unusual flashes - one bright pulse when it starts, a steady glow while it holds, said in words */
   for (const d of el("set").querySelectorAll(".lens")) {
-    const t = d.dataset.t, q = S.quotes.get(t), words = unusualOf(q ? q.pct : null, S.usual.get(t), S.rvol.get(t)), un = d.querySelector(".un");
+    const t = d.dataset.t, q = S.quotes.get(t), words = unusualOf(q && !dayOnly(t) ? q.pct : null, S.usual.get(t), S.rvol.get(t)), un = d.querySelector(".un");
     const text = words.join(" · "); if (un && un.textContent !== text) un.textContent = text;
     const was = d.classList.contains("glow"), now = words.length > 0;
     if (now && !was) { d.classList.add("glow"); d.classList.remove("pulse"); void d.offsetWidth; d.classList.add("pulse"); d.dataset.unusualAt = String(Date.now()); }
@@ -707,11 +712,11 @@ function drawOne(d) {
   if (entry.absence) { ctx.clearRect(0, 0, W, H); why.textContent = entry.absence; return; }
   const bars = entry.bars; const day = dayOf(t, bars);
   if (TAPE || !QS.get("oval")) {   /* W12: the grid (the phone) draws the same bars as the tape; ?oval=1 keeps the column's oval */
-    const q = S.quotes.get(t), live = q && q.price > 0 ? q.price : 0;
+    const q = S.quotes.get(t), live = q && q.price > 0 && !dayOnly(t) ? q.price : 0;
     const geo = STYLE === "bars" ? drawBars(ctx, W, H, bars, live, entry.vw) : drawTight(ctx, W, H, bars, day, live, entry.vw);
     if (geo && CLOUDS_ON) drawCloudLines(ctx, W, H, t, bars, geo);
-    why.textContent = geo ? "" : (DAILY_ONLY[t] ? "no daily bars" : "no 5-minute bars");
-    cv.setAttribute("aria-label", t + ": the last " + bars.length + (DAILY_ONLY[t] ? " daily" : " " + TF) + (STYLE === "bars" ? " candles" : " closes as a line") + (day ? ", the day " + day : "") + (q ? ", the live price last" : ""));
+    why.textContent = geo ? "" : (dayOnly(t) ? "no daily bars" : "no 5-minute bars");
+    cv.setAttribute("aria-label", t + ": the last " + bars.length + (dayOnly(t) ? " daily" : " " + TF) + (STYLE === "bars" ? " candles" : " closes as a line") + (day ? ", the day " + day : "") + (q ? ", the live price last" : ""));
     d.dataset.day = day || ""; d.dataset.bars = String(bars.length); d.dataset.last = bars.length ? String(bars[bars.length - 1].t) : "";
     return;
   }
@@ -735,7 +740,7 @@ async function readRvol() {
    newest row of the last week, read for new names and every 30 minutes; a name with no current row (futures, rates, a name the Hub does not
    follow) gets the same spread computed from the chart API's daily bars (usualSpread) */
 async function readUsual() {
-  const list = Array.from(new Set(names().concat(WANTED))).filter((t) => !NUMBER_LENS[t] && !DAILY_ONLY[t] && !OFF_API[t] && (!S.usual.has(t) || Date.now() - S.usualAt > USUAL_MS)); if (!list.length || S.busyU || document.hidden) return; S.busyU = true;
+  const list = Array.from(new Set(names().concat(WANTED))).filter((t) => !NUMBER_LENS[t] && !dayOnly(t) && !OFF_API[t] && (!S.usual.has(t) || Date.now() - S.usualAt > USUAL_MS)); if (!list.length || S.busyU || document.hidden) return; S.busyU = true;
   try {
     const since = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10), best = new Map();
     for (let i = 0; i < list.length; i += 60) {
@@ -840,6 +845,8 @@ async function readQuotes() {
   try {
     const rows = await P.marketQuotes(list, {});
     for (const row of rows || []) { const t = CLEAN(row && row.ticker); if (!t || row.price == null) continue; const p = +row.price, prev = row.prev_close == null ? null : +row.prev_close; S.quotes.set(t, { price: p, pct: prev ? (p - prev) / prev * 100 : (row.chg_pct == null ? null : +row.chg_pct) }); }
+    for (const t of list) if (S.quotes.has(t) && P.absenceFor && P.absenceFor(t) === "NO FEED") S.quotes.set(t, { price: null, pct: null });   /* 29 Dec 2026: the source stopped serving it - its last price is not shown as now */
+    { const was = SET_KEY; paintSet(); if (SET_KEY !== was) paintChips(); }   /* only when a line's place was given away or back */
     S.quotesAt = Date.now(); paintCells(false); drawAll();
   } catch (_) {} finally { S.busyQ = false; }
 }
@@ -856,13 +863,19 @@ async function readBars(force) {
   S.busyB = true;
   try {
     const want = list.filter((t) => !OFF_API[t] && (force || !S.bars.has(t) || Date.now() - S.bars.get(t).at > BARS_MS));   /* 19 Nov: off-list names read in readOff */
+    /* 29 Dec 2026: the tape's names in one read per timeframe and length (S.candlesForming); a name it does not bring is read alone below */
+    const spanOf = (t) => Math.max(LENS_BARS, dayOnly(t) ? 0 : vwapLimit(TF, FUTURES.includes(t), CRYPTO.includes(t))), many = {};
+    if (TAPE && P.candlesForming) {
+      const sets = new Map(); want.filter((t) => !NUMBER_LENS[t]).forEach((t) => { const k = lensTf(t) + "|" + spanOf(t); sets.set(k, (sets.get(k) || []).concat(t)); });
+      await Promise.all([...sets].map(async ([k, ts]) => { const [tf, n] = k.split("|"); Object.assign(many, await P.candlesForming(ts, tf, +n)); }));
+    }
     await Promise.all(want.map(async (t) => {
       try {
         /* W4: on the tape the read skips the provider client's shared store (forming:true, max-age 15), so a bar just closed is seen at once */
         if (NUMBER_LENS[t]) { S.bars.set(t, { bars: [], at: Date.now() }); return; }
         const tf = lensTf(t);   /* W7: the put/call ratio is a daily series at the API; W12: the TF chips' timeframe otherwise */
-        const fut = FUTURES.includes(t), crypto = CRYPTO.includes(t), vlim = DAILY_ONLY[t] ? 0 : vwapLimit(TF, fut, crypto);   /* W15: the whole session, for the VWAP */
-        const payload = await P.marketCandles(t, tf, TAPE ? { limit: Math.max(LENS_BARS, vlim), forming: true } : { limit: Math.max(LENS_BARS, vlim) });
+        const fut = FUTURES.includes(t), crypto = CRYPTO.includes(t), vlim = dayOnly(t) ? 0 : vwapLimit(TF, fut, crypto);   /* W15: the whole session, for the VWAP */
+        const payload = many[t] || await P.marketCandles(t, tf, TAPE ? { limit: Math.max(LENS_BARS, vlim), forming: true } : { limit: Math.max(LENS_BARS, vlim) });
         /* W4: the provider hands its rows NEWEST FIRST (measured 22 Oct: timestamp 1792702800 before 1792702500) - oldest first here, always,
            so the last row is the newest bar and the line runs left to right in time */
         const all = (Array.isArray(payload) ? payload : (payload && payload.series) || []).map(norm).filter((b) => Number.isFinite(b.t) && b.o > 0 && b.c > 0).sort((a, b) => a.t - b.t);

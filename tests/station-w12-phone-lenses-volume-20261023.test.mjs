@@ -13,21 +13,21 @@ const fn = (src, name) => grab(src, new RegExp("\\n(?:export )?(?:async )?functi
 /* the pure rules, run as written */
 const pure = (src, name) => { const body = grab(src, new RegExp("export function " + name + "\\([\\s\\S]*?\\n(?=export |const |let |/\\*|function )"), name).replace(/^export /, ""); return new Function("TFS", "LISTS", body + "\nreturn " + name + ";")(["1m", "5m", "15m", "30m", "1h", "1D"], ["radar", "macro", "mine"]); };
 
-test("W12 · the lenses: a timeframe switch for the bars (1m 5m 15m 30m 1h 1D, remembered, 5m the default); RADAR and MACRO always, MINE a chip he opens and never the default", () => {
+test("W12 · the lenses: a timeframe switch for the bars (5m 15m 30m 1h 1D, remembered, 5m the default); RADAR and MACRO always, MINE a chip he opens and never the default", () => {
   assert.match(lens, /const MINE_ON_KEY = "station\.lenses\.mineOn", TF_KEY = "station\.lenses\.tf";/);
-  assert.match(lens, /const TFS = Object\.freeze\(\["1m", "5m", "15m", "30m", "1h", "1D"\]\);/);
+  assert.match(lens, /const TFS = Object\.freeze\(\["5m", "15m", "30m", "1h", "1D"\]\);/);
   const tfOf = pure(lens, "tfOf"), mineOnOf = pure(lens, "mineOnOf");
   assert.equal(tfOf("", ""), "5m", "5m by default"); assert.equal(tfOf("15m", ""), "15m", "remembered"); assert.equal(tfOf("15m", "1h"), "1h", "the address wins"); assert.equal(tfOf("1d", ""), "1D"); assert.equal(tfOf("7m", ""), "5m", "nonsense is 5m");
   assert.equal(mineOnOf("", ""), false, "MINE is never the default"); assert.equal(mineOnOf("1", ""), true, "remembered open"); assert.equal(mineOnOf("", "mine"), true, "?list=mine opens it");
   assert.match(lens, /function sets\(\) \{ return MINE_ON \? \["radar", "macro", "mine"\] : \["radar", "macro"\]; \}/, "both sets always; MINE a third");
-  assert.match(lens, /const lensTf = \(t\) => DAILY_ONLY\[t\] \? "1d" : TF_API\[TF\];/, "the put/call ratio stays daily");
+  assert.match(lens, /const lensTf = \(t\) => dayOnly\(t\) \? "1d" : TF_API\[TF\];/, "the put/call ratio stays daily (30 Dec: so does a yield served as its official close)");
   assert.match(fn(lens, "setTf"), /remember\(TF_KEY, TF\); S\.bars\.clear\(\); paintTf\(\); drawAll\(\); readBars\(true\);/, "a new timeframe re-reads the bars at once");
   assert.match(fn(lens, "paintChips"), /const on = l !== "mine" \|\| MINE_ON;/); assert.match(fn(lens, "paintChips"), /if \(l === "mine"\) b\.addEventListener\("click", \(\) => setMineOn\(!MINE_ON\)\);/, "only MINE toggles");
   assert.match(lens, /if \(e\.data\.type === "SCINTILLA_LENS_TF" && TFS\.includes\(e\.data\.tf\)\) setTf\(e\.data\.tf\);/, "a parent can set it too");
   /* the tape's rows dealt to the sets */
   const rowsForSets = pure(lens, "rowsForSets");
   assert.deepEqual(rowsForSets(3, [24, 12]), [2, 1]); assert.deepEqual(rowsForSets(2, [24, 12]), [1, 1]); assert.equal(rowsForSets(1, [24, 12]), null, "one row holds both in sequence"); assert.deepEqual(rowsForSets(4, [24, 12, 7]), [2, 1, 1]);
-  assert.match(fn(lens, "paintSet"), /const key = sets\(\)\.join\("\+"\) \+ "\|" \+ ROWS \+ "\|" \+ list\.join\(","\);/, "the W10 no-rebuild key covers the sets");
+  assert.match(fn(lens, "paintSet"), /const key = sets\(\)\.join\("\+"\) \+ "\|" \+ ROWS \+ "\|" \+ list\.map\(\(t\) => dayOnly\(t\) \? t \+ "\*" : t\)\.join\(","\);/, "the W10 no-rebuild key covers the sets");
   assert.match(lens, /body\.tape \.trackwin::before\{ content:attr\(data-set\);/, "each row says its set");
   assert.match(lens, /\.sethead\{ grid-column:1 \/ -1;/); assert.match(lens, /\.setgrp\{ display:contents; \}/, "the grid: a head per set, its lenses under it");
 });

@@ -34,7 +34,7 @@ function station(clock) {
   const calls = [];
   const syms = universe();
   const fetch = (url) => {
-    const u = String(url); calls.push(u.replace(/^https:\/\/[^/]+/, ""));
+    const u = String(url); calls.push(u.replace(/^https:\/\/[^/]+(\/functions\/v1\/chart-api)?/, ""));
     if (u.includes("/universe")) return response({ provider:"MASSIVE", symbols:syms, count:syms.length, universe_sha256:"a".repeat(64) });
     if (u.includes("/candles")) {
       if (u.includes("symbol=BE") && u.includes("tf=W")) return response({ series:[], absence:"FMP_INTERVAL_NOT_SERVED" }, 404);

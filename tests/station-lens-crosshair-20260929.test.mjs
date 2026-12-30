@@ -124,7 +124,7 @@ test("2: the page's lens when it fits the pane's range; that range's lens when t
 test("2: the thirteen pages that had none now carry one, and all 27 scenes carry one on every slot", () => {
   const at = new Date("2026-09-29T15:00:00Z");
   const presetsCode = [liftFrom(deck, "fixedSceneState"), "({ fixedSceneState })"].join("\n");
-  const api = vm.runInNewContext(presetsCode, { SceneModel: scenes, BASKET_OFFSET: 0, familyFor: () => null, Object, Array, String });
+  const api = vm.runInNewContext(presetsCode, { SceneModel: scenes, BASKET_OFFSET: 0, familyFor: () => null, standInRule: (name) => name, Object, Array, String });
   const lensOf = (id) => {
     if (scenes.WORKFLOW_PAGES[id]) return Array.from(scenes.workflowPageState(id, { at }).bubbles);
     const st = api.fixedSceneState(id) || Object.assign({}, scenes.PRESETS[id]);
@@ -146,7 +146,7 @@ test("2: the thirteen pages that had none now carry one, and all 27 scenes carry
   assert.deepEqual(lensOf("todo"), ["1d:60", "1d:60", "1d:60", "1d:60", "30m:3", "30m:3"], "TO-DO's two 1D slots get the 1D lens");
   /* the deck: a named page with no per-slot list falls back to its preset's bubble, then its range's lens */
   assert.match(deck, /: named \? SceneModel\.lensForRange\(SLOT_RANGES\[i\] \|\| state\.range \|\| RANGE\) : ""/);
-  assert.match(deck, /const named = !\["live", "custom", "cohort", "scratch"\]\.includes\(SCENE\);/);
+  assert.match(deck, /const isNamedPage = \(\) => !\["live", "custom", "cohort", "scratch"\]\.includes\(SCENE\);[\s\S]*?const named = isNamedPage\(\);/);
   assert.match(deck, /bubble: SceneModel\.PRESETS\.scintillas\.bubble/);
 });
 

@@ -26,7 +26,10 @@
 */
 (function () {
   'use strict';
-  var API = 'https://scintilla-massive-chart-api.fly.dev';
+  /* 30 Dec 2026 - the chart service lives in our own database (function chart-api). Alan, 29 Dec: "Fly can go completely", "we're
+     replacing massive in general with the FMP". Same routes, same shapes; prices once a minute; every answer names its source.
+     Undo: put https://scintilla-massive-chart-api.fly.dev back here (while the Fly machines still exist). */
+  var API = 'https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api';
 
 /* SESSION-FRESHNESS BEGIN — identical copy in Hub index.html and Station _provider/provider.js; keep byte-identical */
 /* A DAILY INDICATOR IS CURRENT WHEN IT BELONGS TO THE LAST SESSION THAT SHOULD HAVE SETTLED.
@@ -397,6 +400,38 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
   var ABSENCE_NOT_SERVED = 'NOT_SERVED_BY_CHART_API';
   var ABSENCE_PRICE_PATH_RETIRED = 'SUPABASE_PRICE_PATH_RETIRED';
   S.isMacroSymbol = function (sym) { return !!MACRO_SYMBOLS[String(sym || '').toUpperCase()]; };
+  /* WHEN THE SOURCE STOPS SERVING A LINE (30 Dec 2026). FMP's smaller plan, from 3 Jan 2027, has no crude, no Nasdaq futures and no yields
+     during the day. /macro then answers NOT_SERVED and says what a page may show in the line's place: another instrument under its own name
+     ("stand_in": crude -> USO, the crude-oil fund; Nasdaq futures -> QQQ), or a yield's official daily close ("daily_close"), which is drawn as
+     a daily chart whatever timeframe the page is on. Never the last price of the line itself. The list is kept on this machine, so every page
+     and pane knows it from its first second; a line that is served again leaves the list with the next read. */
+  var STAND_IN_KEY = 'station.standIns.v1', standIns = {}, standInsAt = 0;
+  function standInList() {                       /* read again at most once a second: a pane asks this for every cell it draws */
+    if (Date.now() - standInsAt < 1000) return standIns;
+    standInsAt = Date.now();
+    try { standIns = JSON.parse(localStorage.getItem(STAND_IN_KEY) || '{}') || {}; } catch (_) {}
+    return standIns;
+  }
+  function noteStandIns(macro) {
+    var list = standInList(), before = JSON.stringify(list);
+    Object.keys(macro || {}).forEach(function (sym) {
+      var e = macro[sym] || {};
+      if (e.state === 'NOT_SERVED' && (e.stand_in || e.daily_close)) list[sym] = String(e.stand_in || '');
+      else if (e.quote) delete list[sym];
+    });
+    if (JSON.stringify(list) === before) return;
+    try { localStorage.setItem(STAND_IN_KEY, JSON.stringify(list)); } catch (_) {}
+    try { window.dispatchEvent(new Event('scintilla-stand-ins')); } catch (_) {}
+  }
+  /* the name to show in this name's place: itself while its line is served */
+  S.standIn = function (sym) { var up = String(sym || '').toUpperCase(); return standInList()[up] || up; };
+  /* a yield whose place is taken by its official daily close */
+  S.isDailyOnly = function (sym) { return standInList()[String(sym || '').toUpperCase()] === ''; };
+  S.servedNames = function (names) {
+    var out = [];
+    (names || []).forEach(function (n) { var s = S.standIn(n); if (s && out.indexOf(s) < 0) out.push(s); });
+    return out;
+  };
   var ACCEPTED_UNIVERSE_SHA256 =
     'ab8f7965258d939f0a97fbfeac9a271547c258df7a2616aff6ccff746bb5d9d3';
   /* FMP REFERENCE ROWS CARRY THE IDENTITY OF THE ARTIFACT THAT WROTE THEM. Today's rows were stamped
@@ -568,7 +603,7 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
       /* Ownership is stable instrument identity, independent of Geiger readiness. The
          canonical set comparison below remains mandatory; quotes and charts must not wait
          for a score publication. The Geiger reader checks its own Equalizer separately. */
-      if (j.provider !== 'MASSIVE' || j.count !== syms.length ||
+      if (typeof j.provider !== 'string' || !j.provider || j.count !== syms.length ||
           !/^[a-f0-9]{64}$/.test(String(j.universe_sha256 || '')))
         return fail('universe contract not accepted', syms.length);
 
@@ -702,14 +737,14 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
      when it is warm AND covers every requested symbol; otherwise the answer is built from the
      response actually received, and anything it did not carry is reported as missing. */
   function quotes (syms, signal) {
-    var batch = syms.slice(0, 400);
+    var batch = syms.slice(0, 700);   /* the route's own limit since 30 Dec 2026; it was 400 against a universe of 590 */
     if (!batch.length) return Promise.resolve({ map: {}, missing: [], truncated: false });
     var truncated = syms.length > batch.length;
     var now = Date.now();
     /* Warm means EVERY requested symbol is individually within the window - not that the map
        as a whole was touched recently. */
     var covered = batch.every(function (s) {
-      return (s in qCache.map) && (now - (qCache.at[s] || 0) < 5000);
+      return (s in qCache.map) && (now - (qCache.at[s] || 0) < 15000);   /* prices change once a minute (30 Dec 2026); it was 5 s */
     });
     if (covered) {
       var warm = {};
@@ -774,7 +809,7 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
         throw transportError('provider geiger detail incomplete for ' + sym, url, null);
       }
       if (!equalizerAccepted(j.equalizer_receipt_sha256) ||
-          !Array.isArray(j.participating_rungs) || j.participating_rungs.length !== 8) {
+          !Array.isArray(j.participating_rungs) || !j.participating_rungs.length) {   /* the Equalizer's own list, however long: 8 was its length in September, 7 today */
         S.equalizer_accepted = false;
         throw transportError('provider geiger detail contract not accepted', url, null);
       }
@@ -955,7 +990,7 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
       if (missing.length || res.truncated) {
         missing.forEach(function (sym) { S.clearAbsence(sym, null); });
         throw transportError('provider quotes batch incomplete: ' +
-          (res.truncated ? 'request exceeded the 400-symbol batch limit' : missing.join(',')),
+          (res.truncated ? 'request exceeded the 700-symbol batch limit' : missing.join(',')),
           API + '/quotes', null);
       }
       var malformed = symbols.filter(function (sym) { return quoteIsMalformed(qm[sym]); });
@@ -1233,6 +1268,23 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
     });
     return read.then(function (filed) { if (timer) clearTimeout(timer); return Object.keys(filed).length; });
   };
+  /* 29 Dec 2026 — ONE READ FOR THE LENS ROWS. GET /candles-multi?…&forming=1: every name of the tape in one call instead of one call
+     each, every minute. Returns { SYMBOL: { series: [bar, …] } } for the names that came back whole, the bar still forming included;
+     nothing is cached or shared, and a name that is missing here is read alone by the caller, exactly as before. */
+  S.candlesForming = function (symbols, rawTf, limit) {
+    var tf = TF[rawTf], want = normalizeSymbols(symbols) || [];
+    if (!tf || want.length < 2) return Promise.resolve({});
+    return jget(API + '/candles-multi?symbols=' + want.map(encodeURIComponent).join(',') + '&tf=' + encodeURIComponent(tf) +
+      '&authority=provider&limit=' + candleBound(limit) + '&forming=1').then(function (j) {
+        var out = {};
+        want.forEach(function (sym) {
+          var c = j && j.candles && j.candles[sym];
+          if (c && Array.isArray(c.series) && c.series.length && !(c.absence || c.reason || (c.state && c.state !== 'OK'))) out[sym] = { series: c.series };
+        });
+        S.counts.candles_forming = (S.counts.candles_forming || 0) + 1;
+        return out;
+      }, function () { return {}; });
+  };
   /* S16 (6 Oct) — THE TAPES' MINI LINES. GET /sparklines?tf=&limit=&authority=provider&symbols=A,B,… (chart API P6, the
      route the Hub's board has read since 1 Oct): each symbol's entry is its own /candles answer, and a name the API
      does not serve is listed under `refused` instead of sinking the read. Returns { SYMBOL: [{ t, o, c }, …] } oldest
@@ -1419,6 +1471,8 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
   };
 
   function validateMassiveIndicatorSnapshot (ticker, payload) {
+    /* the service says by name that it has no minute indicators (they ended with the minute bars, 31 Dec 2026) */
+    if (payload && typeof payload.absence === 'string' && payload.absence) throw S.absenceError(payload.absence, ticker, 'minute');
     if (!payload || payload.schema_version !== 'scintilla.provider-current-indicators.v1' ||
         payload.provider !== 'MASSIVE' || payload.symbol !== ticker || payload.timeframe !== 'minute' ||
         payload.adjusted !== true || payload.series_type !== 'close' ||
@@ -1519,19 +1573,23 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
     var macro = asked.filter(function (sym) { return MACRO_SYMBOLS[sym]; });
     asked.forEach(function (sym) { if (!MACRO_SYMBOLS[sym]) S.noteAbsence(sym, null, ABSENCE_NOT_SERVED); });
     if (!macro.length) return Promise.resolve([]);
-    return jget(API + '/macro?symbols=' + encodeURIComponent(macro.join(',')), signal).then(function (j) {
+    /* a line that gave its place away is still asked for: the read that brings it back takes it off the list */
+    var ask = macro.concat(Object.keys(standInList()).filter(function (sym) { return MACRO_SYMBOLS[sym] && macro.indexOf(sym) < 0; }));
+    return jget(API + '/macro?symbols=' + encodeURIComponent(ask.join(',')), signal).then(function (j) {
       var m = j && j.macro;
       if (!m) throw transportError('provider macro payload had no macro', API + '/macro', null);
+      noteStandIns(m);
       var rows = [];
       macro.forEach(function (sym) {
         var e = m[sym];
         if (!e) return;                                  /* omitted by the batch: transport-shaped, retryable */
-        if (!e.quote) { S.noteAbsence(sym, null, e.absence || e.state || ABSENCE_NOT_SERVED); return; }
+        var q = e.quote || e.daily_close;                 /* a yield's official daily close carries its own basis and date */
+        if (!q) { S.noteAbsence(sym, null, e.absence || e.state || ABSENCE_NOT_SERVED); return; }
         S.clearAbsence(sym, null);
-        rows.push({ ticker: sym, price: e.quote.price, change: e.quote.change, chg_pct: e.quote.chg_pct,
-          prev_close: e.quote.prev_close, updated_ts: e.quote.price_observation_utc,
-          price_observation_utc: e.quote.price_observation_utc, session_et: e.quote.session_et,
-          basis: e.quote.basis, provider: 'FMP', provider_symbol: e.provider_symbol,
+        rows.push({ ticker: sym, price: q.price, change: q.change, chg_pct: q.chg_pct,
+          prev_close: q.prev_close, updated_ts: q.price_observation_utc,
+          price_observation_utc: q.price_observation_utc, session_et: q.session_et,
+          basis: q.basis, provider: q.provider || 'FMP', provider_symbol: e.provider_symbol,
           authority: 'PROVIDER_BUILT_DAILY_CLOSE' });
       });
       S.counts.quotes += rows.length;

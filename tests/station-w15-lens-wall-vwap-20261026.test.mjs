@@ -99,7 +99,7 @@ test("W15 · each lens reads its whole session for the VWAP, and draws its last 
   assert.equal(vwapLimit("5m", false), 196); assert.equal(vwapLimit("5m", true), 280); assert.equal(vwapLimit("1h", false), 20);
   assert.equal(vwapLimit("1m", true), 1000, "1-minute futures stop at 1,000 bars (said in the source)");
   assert.equal(vwapLimit("1D", false), 0, "no VWAP on daily");
-  assert.match(lens, /const fut = FUTURES\.includes\(t\), crypto = CRYPTO\.includes\(t\), vlim = DAILY_ONLY\[t\] \? 0 : vwapLimit\(TF, fut, crypto\);/);   /* W15c: + crypto */
+  assert.match(lens, /const fut = FUTURES\.includes\(t\), crypto = CRYPTO\.includes\(t\), vlim = dayOnly\(t\) \? 0 : vwapLimit\(TF, fut, crypto\);/);   /* W15c: + crypto */
   assert.match(lens, /const rows = all\.slice\(-LENS_BARS\);/);
   assert.match(lens, /drawBars\(ctx, W, H, bars, live, entry\.vw\) : drawTight\(ctx, W, H, bars, day, live, entry\.vw\)/);
   assert.match(lens, /drawVwap\(ctx, vw, n, X, Y\);   \/\* W15: behind the candles \*\//);

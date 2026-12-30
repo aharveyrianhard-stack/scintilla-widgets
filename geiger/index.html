@@ -756,6 +756,8 @@ function buildGeigerSummary(d) {
     " · NO ARCHIVE WAIT";
   gsContractGrid(q("fmpcontracts"), d.fmpContracts, "FMP", d.fmpLaneState);
   gsContractGrid(q("massivecontracts"), d.massiveContracts, "MASSIVE", d.massiveLaneState);
+  /* the minute bars ended on 31 Dec 2026: their two boxes leave the page instead of standing empty */
+  if (d.massiveLaneState === "MINUTE_BARS_NOT_SERVED") for (const [k, box] of [["massivecontracts", ".gs-prov"], ["macd", ".gs-ip"]]) { const n = q(k) && q(k).closest(box); if (n) { n.style.display = "none"; const left = [...n.parentNode.querySelectorAll(":scope > .gs-ip")].filter((x) => x.style.display !== "none"); if (box === ".gs-ip" && left.length % 2) left[left.length - 1].style.gridColumn = "1 / span 2"; } }
 
   const active = new Set(d.activeTfs && d.activeTfs.length ? d.activeTfs : GS_LADDER);
   const rsiRows = (d.rsiMtf || []).filter(([tf]) => active.has(tf));

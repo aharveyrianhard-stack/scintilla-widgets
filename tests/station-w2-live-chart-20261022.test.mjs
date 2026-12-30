@@ -102,13 +102,13 @@ test("W2 · his clouds are chart-v1's own painting code, byte for byte, over the
 
 test("W2 · the address: ?symbol=SPY&tf=5m, and tv-v1's own keys, so a WIDGETS slot changes only its shell's path", () => {
   const A = api();
-  assert.deepEqual(plain(A.TFS.map((x) => x.key)), ["1m", "5m", "15m", "30m", "1h", "1D"]);
-  assert.deepEqual(plain(A.TFS.map((x) => x.tv)), ["1", "5", "15", "30", "60", "D"], "tv-v1's interval codes, the deck's memory");
-  const tvShellIntervals = ["1", "5", "15", "30", "60", "D"];
+  assert.deepEqual(plain(A.TFS.map((x) => x.key)), ["5m", "15m", "30m", "1h", "1D"]);
+  assert.deepEqual(plain(A.TFS.map((x) => x.tv)), ["5", "15", "30", "60", "D"], "tv-v1's interval codes, the deck's memory");
+  const tvShellIntervals = ["5", "15", "30", "60", "D"];
   for (const code of tvShellIntervals) assert.equal(A.tfOf(code).tv, code);
-  for (const [v, key] of [["5m", "5m"], ["1h", "1h"], ["1d", "1D"], ["1D", "1D"], ["60", "1h"], ["D", "1D"], ["", "5m"], [null, "5m"], ["7m", "5m"]])
+  for (const [v, key] of [["5m", "5m"], ["1h", "1h"], ["1d", "1D"], ["1D", "1D"], ["60", "1h"], ["D", "1D"], ["", "5m"], [null, "5m"], ["7m", "5m"], ["1", "5m"], ["1m", "5m"]])   /* a remembered 1m opens on 5m: the minute bars ended with Fly */
     assert.equal(A.tfOf(v).key, key, String(v));
-  assert.deepEqual(plain(A.TFS.map((x) => x.api)), ["1m", "5m", "15m", "30m", "1h", "1D"]);
+  assert.deepEqual(plain(A.TFS.map((x) => x.api)), ["5m", "15m", "30m", "1h", "1D"]);
   for (const x of A.TFS) assert.ok(new RegExp("'" + x.api + "':'").test(provider), x.api + " is a width the provider client maps");
   assert.match(live, /let SYMBOL = CLEAN\(QS\.get\("symbol"\) \|\| QS\.get\("t"\)\) \|\| "SPY";/);
   assert.match(live, /const N = \/\^\[12\]\$\/\.test\(QS\.get\("n"\) \|\| ""\) \? \+QS\.get\("n"\) : 1;/);
@@ -215,12 +215,12 @@ test("W2 · live: the newest bars 3 s after each close, 15 s retries, quiet and 
   assert.match(provider, /var cached = forming \? null : candleCacheGet\(url\);/);
   assert.match(live, /setInterval\(\(\) => \{ if \(!S\.loading\) readQuote\(\); \}, POLL\.quoteMs\);/);
   /* 6 s, not 5: the client keeps a quote warm for 5 s from its arrival, so a 5 s timer read the network every other tick */
-  assert.match(provider, /return \(s in qCache\.map\) && \(now - \(qCache\.at\[s\] \|\| 0\) < 5000\);/);
+  assert.match(provider, /return \(s in qCache\.map\) && \(now - \(qCache\.at\[s\] \|\| 0\) < 15000\);/);
   assert.ok(A.POLL.quoteMs > 5000);
 });
 
 test("W2 · the age of the last completed bar is always on the strip, narrow slots included", () => {
-  const extra = 'var S = { loading:false, error:null }; var TF = TFS[1];';
+  const extra = 'var S = { loading:false, error:null }; var TF = TFS[0];';
   const A = api(extra);
   const last = { t:at("18:15") };
   const wide = A.stateText(at("18:21") + 37000, last, { at:at("18:21") + 35000 }, 1074);

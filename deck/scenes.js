@@ -296,6 +296,14 @@ const LEGACY = Object.freeze({ overnight:"indexNow", indexes:"indexLeadership", 
      rotatingWindow is the one rule behind every "rotate" and "alternates" slot: the
      window starts at (visit × size), wrapping around the end of the list. The deck owns
      the visit counter; this function is pure so the windows are checkable in a test. */
+  /* A LINE THE PRICE SOURCE NO LONGER SERVES (30 Dec 2026) gives its slot to what stands in for it: opts.standIn is the provider client's rule
+     (crude -> USO, Nasdaq futures -> QQQ). Without the rule, or while every line is served, the list comes back as it is. */
+  function servedNames(list, standIn) {
+    if (typeof standIn !== "function") return (list || []).slice();
+    const out = [];
+    for (const name of list || []) { const s = standIn(name); if (s && !out.includes(s)) out.push(s); }
+    return out;
+  }
   function rotatingWindow(list, size, visit) {
     const all = (list || []).filter((x) => x != null && x !== "");
     if (!all.length) return [];
@@ -367,14 +375,15 @@ const LEGACY = Object.freeze({ overnight:"indexNow", indexes:"indexLeadership", 
     if (!page) return null;
     const options = opts || {};
     const targets = (Array.isArray(options.targets) && options.targets.length ? options.targets : TARGETS_DEFAULT).slice(0, 8);
-    const leaders = LEADERS(options.at || new Date());
+    const served = (list) => servedNames(list, options.standIn);
+    const leaders = served(LEADERS(options.at || new Date()));
     const visit = Math.max(0, Math.floor(Number(options.visit) || 0));
     if (page.targets) return targets;
     /* A page may carry fixed tickers AND rotating slots (SECTORS, 25 Sep): the fixed names
        come first, in their slots on every visit, and the rotating window is appended. */
-    let slots = page.tickers ? page.tickers.slice() : [];
+    let slots = page.tickers ? served(page.tickers) : [];
     if (page.leaders) slots = slots.concat(page.leaderWindow ? rotatingWindow(leaders, 1, visit) : leaders);
-    if (page.rotate) slots = slots.concat(rotatingWindow(page.rotate.list, page.rotate.size, visit));
+    if (page.rotate) slots = slots.concat(rotatingWindow(served(page.rotate.list), page.rotate.size, visit));
     if (page.rotateTargets) slots = slots.concat(rotatingWindow(targets, page.rotateTargets.size, visit));
     if (page.tail) slots = slots.concat(page.tail);
     return slots.slice(0, 8);
@@ -412,11 +421,12 @@ const LEGACY = Object.freeze({ overnight:"indexNow", indexes:"indexLeadership", 
     const count = (workflowTickersFor(id, options) || []).length;
     if (page.targets) return Array.from({ length: count }, () => null);
     const targets = (Array.isArray(options.targets) && options.targets.length ? options.targets : TARGETS_DEFAULT).slice(0, 8);
-    const leaders = LEADERS(options.at || new Date());
+    const served = (list) => servedNames(list, options.standIn);
+    const leaders = served(LEADERS(options.at || new Date()));
     const visit = Math.max(0, Math.floor(Number(options.visit) || 0));
-    let marks = page.tickers ? page.tickers.map(() => null) : [];
+    let marks = page.tickers ? served(page.tickers).map(() => null) : [];
     if (page.leaders) marks = marks.concat(page.leaderWindow ? slotCycles(leaders, 1, visit) : leaders.map(() => null));
-    if (page.rotate) marks = marks.concat(slotCycles(page.rotate.list, page.rotate.size, visit));
+    if (page.rotate) marks = marks.concat(slotCycles(served(page.rotate.list), page.rotate.size, visit));
     if (page.rotateTargets) marks = marks.concat(slotCycles(targets, page.rotateTargets.size, visit));
     if (page.tail) marks = marks.concat(page.tail.map(() => null));
     return marks.slice(0, count);
@@ -782,6 +792,7 @@ const LEGACY = Object.freeze({ overnight:"indexNow", indexes:"indexLeadership", 
     familyOptions,
     familyBasket,
     basketWindow,
+    servedNames,
     buildCohortIndex,
     cohortPage,
     TV_IDS: Object.freeze(TV_IDS.slice()),

@@ -173,7 +173,6 @@ const CLEAN = (t) => String(t || "").toUpperCase().replace(/[^A-Z0-9.\-]/g, "").
 /* The six intervals. key = this shell's name, tv = tv-v1's code (the deck remembers a slot's interval in these), api = the
    provider client's width, history = completed bars read on load (about three extended sessions on 5m). */
 const TFS = Object.freeze([
-  Object.freeze({ key:"1m",  tv:"1",  api:"1m",  ms:60000,    history:960 }),
   Object.freeze({ key:"5m",  tv:"5",  api:"5m",  ms:300000,   history:600 }),
   Object.freeze({ key:"15m", tv:"15", api:"15m", ms:900000,   history:400 }),
   Object.freeze({ key:"30m", tv:"30", api:"30m", ms:1800000,  history:400 }),
@@ -182,7 +181,7 @@ const TFS = Object.freeze([
 ]);
 function tfOf(value) {
   const s = String(value == null ? "" : value).trim();
-  return TFS.find((x) => x.key === s || x.tv === s || x.key.toLowerCase() === s.toLowerCase()) || TFS[1];
+  return TFS.find((x) => x.key === s || x.tv === s || x.key.toLowerCase() === s.toLowerCase()) || TFS[0];   /* 5m; 1m left on 30 Dec 2026 with the minute bars */
 }
 let SYMBOL = CLEAN(QS.get("symbol") || QS.get("t")) || "SPY";
 let TF = tfOf(QS.get("tf"));
