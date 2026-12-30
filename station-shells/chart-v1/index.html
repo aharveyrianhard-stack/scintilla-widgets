@@ -4109,7 +4109,7 @@ function paintLiveStatus(host, quote) {
   ticker.textContent = host.dataset.t;
   /* Alan, 22 Sep: "ticker, dollar value price, percentage change difference" - nothing else. */
   const signedPct = day.tone === "up" ? "+" + day.text : day.tone === "down" ? "\u2212" + day.text.replace(/[()]/g, "") : day.text;
-  change.textContent = hasQuote ? chPx(quotePrice(quote), host.dataset.t) + "  " + signedPct : "";
+  change.textContent = hasQuote ? chPx(quotePrice(quote), host.dataset.t) + "  " + signedPct : host._noFeed && host._noFeed === host.dataset.t ? "NO FEED" : "";
   /* "Prev" named a relationship, not a day. The reference close belongs to a specific session, so
      the label names that session when the plotted series can identify it, and otherwise says
      plainly that it is the last close rather than inventing a date. */
@@ -4180,6 +4180,7 @@ function applyDeckQuote(ticker, quote, state, absence) {
        symbol. That is the stream's answer and is reported under its name, never as a delay. */
     const quoteState = state === "absent" ? "absent" : state === "delayed" ? "delayed" : "loading";
     for (const host of hosts) {
+      host._noFeed = quoteState === "absent" && absence === "NO FEED" ? clean : "";   /* 29 Dec 2026: the source stopped serving this line (FMP's smaller plan, 3 Jan) */
       paintLiveStatus(host, null);
       reportChartDataState(host, { quote:quoteState,
         quoteAbsence:quoteState === "absent" ? (absence || CHART_ABSENCE_NOT_OBSERVED) : null });

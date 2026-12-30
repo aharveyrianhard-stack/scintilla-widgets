@@ -840,6 +840,7 @@ async function readQuotes() {
   try {
     const rows = await P.marketQuotes(list, {});
     for (const row of rows || []) { const t = CLEAN(row && row.ticker); if (!t || row.price == null) continue; const p = +row.price, prev = row.prev_close == null ? null : +row.prev_close; S.quotes.set(t, { price: p, pct: prev ? (p - prev) / prev * 100 : (row.chg_pct == null ? null : +row.chg_pct) }); }
+    for (const t of list) if (S.quotes.has(t) && P.absenceFor && P.absenceFor(t) === "NO FEED") S.quotes.set(t, { price: null, pct: null });   /* 29 Dec 2026: the source stopped serving it - its last price is not shown as now */
     S.quotesAt = Date.now(); paintCells(false); drawAll();
   } catch (_) {} finally { S.busyQ = false; }
 }
