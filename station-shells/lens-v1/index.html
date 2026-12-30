@@ -856,13 +856,19 @@ async function readBars(force) {
   S.busyB = true;
   try {
     const want = list.filter((t) => !OFF_API[t] && (force || !S.bars.has(t) || Date.now() - S.bars.get(t).at > BARS_MS));   /* 19 Nov: off-list names read in readOff */
+    /* 29 Dec 2026: the tape's names in one read per timeframe and length (S.candlesForming); a name it does not bring is read alone below */
+    const spanOf = (t) => Math.max(LENS_BARS, DAILY_ONLY[t] ? 0 : vwapLimit(TF, FUTURES.includes(t), CRYPTO.includes(t))), many = {};
+    if (TAPE && P.candlesForming) {
+      const sets = new Map(); want.filter((t) => !NUMBER_LENS[t]).forEach((t) => { const k = lensTf(t) + "|" + spanOf(t); sets.set(k, (sets.get(k) || []).concat(t)); });
+      await Promise.all([...sets].map(async ([k, ts]) => { const [tf, n] = k.split("|"); Object.assign(many, await P.candlesForming(ts, tf, +n)); }));
+    }
     await Promise.all(want.map(async (t) => {
       try {
         /* W4: on the tape the read skips the provider client's shared store (forming:true, max-age 15), so a bar just closed is seen at once */
         if (NUMBER_LENS[t]) { S.bars.set(t, { bars: [], at: Date.now() }); return; }
         const tf = lensTf(t);   /* W7: the put/call ratio is a daily series at the API; W12: the TF chips' timeframe otherwise */
         const fut = FUTURES.includes(t), crypto = CRYPTO.includes(t), vlim = DAILY_ONLY[t] ? 0 : vwapLimit(TF, fut, crypto);   /* W15: the whole session, for the VWAP */
-        const payload = await P.marketCandles(t, tf, TAPE ? { limit: Math.max(LENS_BARS, vlim), forming: true } : { limit: Math.max(LENS_BARS, vlim) });
+        const payload = many[t] || await P.marketCandles(t, tf, TAPE ? { limit: Math.max(LENS_BARS, vlim), forming: true } : { limit: Math.max(LENS_BARS, vlim) });
         /* W4: the provider hands its rows NEWEST FIRST (measured 22 Oct: timestamp 1792702800 before 1792702500) - oldest first here, always,
            so the last row is the newest bar and the line runs left to right in time */
         const all = (Array.isArray(payload) ? payload : (payload && payload.series) || []).map(norm).filter((b) => Number.isFinite(b.t) && b.o > 0 && b.c > 0).sort((a, b) => a.t - b.t);

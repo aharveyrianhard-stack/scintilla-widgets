@@ -2187,6 +2187,7 @@ function tapesOn() { try { return localStorage.getItem(TAPES_KEY) !== "0"; } cat
    pump, its request counter and its absence rules are not touched, and a tape read that fails leaves
    the cells as they were. Nothing is read while the tapes are off, on a phone, or while the tab is hidden. */
 const TAPE_LISTS_MS = 300000, TAPE_QUOTE_MS = 15000, TAPE_GEIGER_MS = 60000, TAPE_BATCH = 40;
+const TAPE_QUOTE_BATCH = 400;   /* 29 Dec 2026: our own price service answers up to 700 names at once; one read, not five */
 /* S16 / S16b: the tapes' mini lines - 15-minute bars, 64 of them (a whole extended day), read every five minutes */
 const TAPE_SPARK_MS = 300000, TAPE_SPARK_TF = "15m", TAPE_SPARK_BARS = 64;
 const TAPE_RVOL_MS = 60000;   /* W7: the Hub's RVol per name, once a minute */
@@ -2368,7 +2369,7 @@ async function refreshTapeQuotes() {
   const hard = controller ? setTimeout(() => controller.abort(), DECK_QUOTE_HARD_MS) : null;
   try {
     const batches = [];
-    for (let i = 0; i < names.length; i += TAPE_BATCH) batches.push(names.slice(i, i + TAPE_BATCH));
+    for (let i = 0; i < names.length; i += TAPE_QUOTE_BATCH) batches.push(names.slice(i, i + TAPE_QUOTE_BATCH));
     const landed = await Promise.all(batches.map((b) => tapeQuoteBatch(b, controller?.signal, false)));
     if (landed.some(Boolean) && !landed.every(Boolean))
       await Promise.all(batches.filter((_, i) => !landed[i]).map((b) => tapeQuoteBatch(b, controller?.signal, true)));

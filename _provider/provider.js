@@ -1236,6 +1236,23 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
     });
     return read.then(function (filed) { if (timer) clearTimeout(timer); return Object.keys(filed).length; });
   };
+  /* 29 Dec 2026 — ONE READ FOR THE LENS ROWS. GET /candles-multi?…&forming=1: every name of the tape in one call instead of one call
+     each, every minute. Returns { SYMBOL: { series: [bar, …] } } for the names that came back whole, the bar still forming included;
+     nothing is cached or shared, and a name that is missing here is read alone by the caller, exactly as before. */
+  S.candlesForming = function (symbols, rawTf, limit) {
+    var tf = TF[rawTf], want = normalizeSymbols(symbols) || [];
+    if (!tf || want.length < 2) return Promise.resolve({});
+    return jget(API + '/candles-multi?symbols=' + want.map(encodeURIComponent).join(',') + '&tf=' + encodeURIComponent(tf) +
+      '&authority=provider&limit=' + candleBound(limit) + '&forming=1').then(function (j) {
+        var out = {};
+        want.forEach(function (sym) {
+          var c = j && j.candles && j.candles[sym];
+          if (c && Array.isArray(c.series) && c.series.length && !(c.absence || c.reason || (c.state && c.state !== 'OK'))) out[sym] = { series: c.series };
+        });
+        S.counts.candles_forming = (S.counts.candles_forming || 0) + 1;
+        return out;
+      }, function () { return {}; });
+  };
   /* S16 (6 Oct) — THE TAPES' MINI LINES. GET /sparklines?tf=&limit=&authority=provider&symbols=A,B,… (chart API P6, the
      route the Hub's board has read since 1 Oct): each symbol's entry is its own /candles answer, and a name the API
      does not serve is listed under `refused` instead of sinking the read. Returns { SYMBOL: [{ t, o, c }, …] } oldest
