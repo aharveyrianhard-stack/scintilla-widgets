@@ -400,6 +400,38 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
   var ABSENCE_NOT_SERVED = 'NOT_SERVED_BY_CHART_API';
   var ABSENCE_PRICE_PATH_RETIRED = 'SUPABASE_PRICE_PATH_RETIRED';
   S.isMacroSymbol = function (sym) { return !!MACRO_SYMBOLS[String(sym || '').toUpperCase()]; };
+  /* WHEN THE SOURCE STOPS SERVING A LINE (30 Dec 2026). FMP's smaller plan, from 3 Jan 2027, has no crude, no Nasdaq futures and no yields
+     during the day. /macro then answers NOT_SERVED and says what a page may show in the line's place: another instrument under its own name
+     ("stand_in": crude -> USO, the crude-oil fund; Nasdaq futures -> QQQ), or a yield's official daily close ("daily_close"), which is drawn as
+     a daily chart whatever timeframe the page is on. Never the last price of the line itself. The list is kept on this machine, so every page
+     and pane knows it from its first second; a line that is served again leaves the list with the next read. */
+  var STAND_IN_KEY = 'station.standIns.v1', standIns = {}, standInsAt = 0;
+  function standInList() {                       /* read again at most once a second: a pane asks this for every cell it draws */
+    if (Date.now() - standInsAt < 1000) return standIns;
+    standInsAt = Date.now();
+    try { standIns = JSON.parse(localStorage.getItem(STAND_IN_KEY) || '{}') || {}; } catch (_) {}
+    return standIns;
+  }
+  function noteStandIns(macro) {
+    var list = standInList(), before = JSON.stringify(list);
+    Object.keys(macro || {}).forEach(function (sym) {
+      var e = macro[sym] || {};
+      if (e.state === 'NOT_SERVED' && (e.stand_in || e.daily_close)) list[sym] = String(e.stand_in || '');
+      else if (e.quote) delete list[sym];
+    });
+    if (JSON.stringify(list) === before) return;
+    try { localStorage.setItem(STAND_IN_KEY, JSON.stringify(list)); } catch (_) {}
+    try { window.dispatchEvent(new Event('scintilla-stand-ins')); } catch (_) {}
+  }
+  /* the name to show in this name's place: itself while its line is served */
+  S.standIn = function (sym) { var up = String(sym || '').toUpperCase(); return standInList()[up] || up; };
+  /* a yield whose place is taken by its official daily close */
+  S.isDailyOnly = function (sym) { return standInList()[String(sym || '').toUpperCase()] === ''; };
+  S.servedNames = function (names) {
+    var out = [];
+    (names || []).forEach(function (n) { var s = S.standIn(n); if (s && out.indexOf(s) < 0) out.push(s); });
+    return out;
+  };
   var ACCEPTED_UNIVERSE_SHA256 =
     'ab8f7965258d939f0a97fbfeac9a271547c258df7a2616aff6ccff746bb5d9d3';
   /* FMP REFERENCE ROWS CARRY THE IDENTITY OF THE ARTIFACT THAT WROTE THEM. Today's rows were stamped
@@ -1541,19 +1573,23 @@ function gsDailySessionFreshness(sourceDate, sessionState, nowMs) {
     var macro = asked.filter(function (sym) { return MACRO_SYMBOLS[sym]; });
     asked.forEach(function (sym) { if (!MACRO_SYMBOLS[sym]) S.noteAbsence(sym, null, ABSENCE_NOT_SERVED); });
     if (!macro.length) return Promise.resolve([]);
-    return jget(API + '/macro?symbols=' + encodeURIComponent(macro.join(',')), signal).then(function (j) {
+    /* a line that gave its place away is still asked for: the read that brings it back takes it off the list */
+    var ask = macro.concat(Object.keys(standInList()).filter(function (sym) { return MACRO_SYMBOLS[sym] && macro.indexOf(sym) < 0; }));
+    return jget(API + '/macro?symbols=' + encodeURIComponent(ask.join(',')), signal).then(function (j) {
       var m = j && j.macro;
       if (!m) throw transportError('provider macro payload had no macro', API + '/macro', null);
+      noteStandIns(m);
       var rows = [];
       macro.forEach(function (sym) {
         var e = m[sym];
         if (!e) return;                                  /* omitted by the batch: transport-shaped, retryable */
-        if (!e.quote) { S.noteAbsence(sym, null, e.absence || e.state || ABSENCE_NOT_SERVED); return; }
+        var q = e.quote || e.daily_close;                 /* a yield's official daily close carries its own basis and date */
+        if (!q) { S.noteAbsence(sym, null, e.absence || e.state || ABSENCE_NOT_SERVED); return; }
         S.clearAbsence(sym, null);
-        rows.push({ ticker: sym, price: e.quote.price, change: e.quote.change, chg_pct: e.quote.chg_pct,
-          prev_close: e.quote.prev_close, updated_ts: e.quote.price_observation_utc,
-          price_observation_utc: e.quote.price_observation_utc, session_et: e.quote.session_et,
-          basis: e.quote.basis, provider: 'FMP', provider_symbol: e.provider_symbol,
+        rows.push({ ticker: sym, price: q.price, change: q.change, chg_pct: q.chg_pct,
+          prev_close: q.prev_close, updated_ts: q.price_observation_utc,
+          price_observation_utc: q.price_observation_utc, session_et: q.session_et,
+          basis: q.basis, provider: q.provider || 'FMP', provider_symbol: e.provider_symbol,
           authority: 'PROVIDER_BUILT_DAILY_CLOSE' });
       });
       S.counts.quotes += rows.length;

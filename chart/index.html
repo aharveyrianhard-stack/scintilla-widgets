@@ -3600,7 +3600,8 @@ function showChartAbsent(host, reason) {
   reportChartDataState(host, { history:"absent", historyAbsence:named });
   if (host._series && host._series.length >= 2) return;
   const msg = host.querySelector(".sc-nchart__msg");
-  if (msg) { msg.textContent = chartAbsenceLabel(named); msg.hidden = false; }
+  const inPlace = window.SC_PROVIDER && SC_PROVIDER.standIn ? SC_PROVIDER.standIn(host.dataset.t) : host.dataset.t;
+  if (msg) { msg.textContent = chartAbsenceLabel(named) + (inPlace !== host.dataset.t ? " \u00b7 " + inPlace + " stands in for it" : ""); msg.hidden = false; }
 }
 function retryChartLoad(host, req, generation) {
   if (host._retryTimer && host._retryReq === req) return;
@@ -3627,7 +3628,8 @@ function holdAndReload(host, rangeLabel) {
   scChartLoad(host);
 }
 async function scChartLoad(host) {
-  const t = host.dataset.t, range = S.chartRange;
+  /* 30 Dec 2026: a yield that is served as its official daily close draws its daily bars on every page; the badge says so */
+  const t = host.dataset.t, range = window.SC_PROVIDER && SC_PROVIDER.isDailyOnly && SC_PROVIDER.isDailyOnly(t) && CH_INTRADAY.includes(S.chartRange) ? "1D" : S.chartRange;
   const req = t + "|" + range;
   const generation = host._transitionGeneration || 0;
   if (host._activeLoad && host._activeLoad.req === req && host._activeLoad.generation === generation)
@@ -4109,7 +4111,8 @@ function paintLiveStatus(host, quote) {
   ticker.textContent = host.dataset.t;
   /* Alan, 22 Sep: "ticker, dollar value price, percentage change difference" - nothing else. */
   const signedPct = day.tone === "up" ? "+" + day.text : day.tone === "down" ? "\u2212" + day.text.replace(/[()]/g, "") : day.text;
-  change.textContent = hasQuote ? chPx(quotePrice(quote), host.dataset.t) + "  " + signedPct : host._noFeed && host._noFeed === host.dataset.t ? "NO FEED" : "";
+  const closeOf = host._closeOf && host._closeOf.t === host.dataset.t ? "  \u00b7 " + chDayMon(host._closeOf.d) + " close" + (host._range && host._range !== S.chartRange ? " \u00b7 daily chart" : "") : "";
+  change.textContent = hasQuote ? chPx(quotePrice(quote), host.dataset.t) + "  " + signedPct + closeOf : host._noFeed && host._noFeed === host.dataset.t ? "NO FEED" : "";
   /* "Prev" named a relationship, not a day. The reference close belongs to a specific session, so
      the label names that session when the plotted series can identify it, and otherwise says
      plainly that it is the last close rather than inventing a date. */
@@ -4144,6 +4147,7 @@ async function pullPrevClose(t) {
     const rows = await SC_PROVIDER.marketQuotes([t]);
     if (Array.isArray(rows) && rows[0]) {
       if (rows[0].prev_close != null) prevClose[t] = +rows[0].prev_close;
+      noteCloseOf(t, rows[0].basis === "OFFICIAL_DAILY_CLOSE" ? rows[0].session_et : "");
       if (rows[0].price != null) scChartLive(t, +rows[0].price, rows[0].updated_ts);
     } else {
       /* The read returned without this row. Settled ONLY if something named it - a PostgREST
@@ -4187,7 +4191,12 @@ function applyDeckQuote(ticker, quote, state, absence) {
     }
     return;
   }
+  noteCloseOf(clean, quote.close_of);
   scChartLive(clean, +quote.price, quote.updated_ts, quote.prev_close);
+}
+/* 30 Dec 2026: a yield the price source no longer serves live shows its official daily close; the price line says which day it is */
+function noteCloseOf(t, day) {
+  for (const host of CHART_HOSTS) if (host.isConnected && host.dataset.t === t) host._closeOf = day ? { t, d:String(day) } : null;
 }
 
 /* delegated actions (hub data-act names) */

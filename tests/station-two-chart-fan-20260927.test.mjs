@@ -83,7 +83,7 @@ test("the two-chart menu presets declare the study; presetStacks covers all eigh
 test("the deck hands a preset's study to its slots and keeps it on a second visit", () => {
   const code = [liftFrom(deck, "fixedSceneState"), liftFrom(deck, "withPageStacks"),
     "({ fixedSceneState, withPageStacks })"].join("\n");
-  const api = vm.runInNewContext(code, { SceneModel: scenes, BASKET_OFFSET: 0, familyFor: () => null, Object, Array, String });
+  const api = vm.runInNewContext(code, { SceneModel: scenes, BASKET_OFFSET: 0, familyFor: () => null, standInRule: (name) => name, Object, Array, String });
   for (const id of TWO_UP_PRESETS) {
     const fixed = api.fixedSceneState(id);
     assert.deepEqual(arr(fixed.tickers), arr(scenes.PRESETS[id].tickers));

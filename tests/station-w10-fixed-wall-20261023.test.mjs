@@ -27,7 +27,7 @@ test("W10 · the grid is a permanent feed: a fixed column on the left, the playe
 });
 
 test("W10 · the tapes do not jump: the lens tape is never rebuilt for the same names and a track is never restarted while its run is the same", () => {
-  assert.match(fn(lens, "paintSet"), /const key = sets\(\)\.join\("\+"\) \+ "\|" \+ ROWS \+ "\|" \+ list\.join\(","\);\n\s+if \(!force && key === SET_KEY && box\.firstChild\) return;/   /* W12: the sets in the key */);
+  assert.match(fn(lens, "paintSet"), /const key = sets\(\)\.join\("\+"\) \+ "\|" \+ ROWS \+ "\|" \+ list\.map\(\(t\) => dayOnly\(t\) \? t \+ "\*" : t\)\.join\(","\);\n\s+if \(!force && key === SET_KEY && box\.firstChild\) return;/   /* W12: the sets in the key */);
   const run = fn(lens, "runTape");
   assert.match(run, /const mark = originals \+ ":" \+ win \+ ":" \+ \(one > win \? "run" : "still"\);\n\s+if \(track\.dataset\.fit === mark\) continue;/, "the same run is never restarted (the restart was the jump)");
   assert.match(lens, /if \(r !== ROWS\) \{ ROWS = r; paintSet\(true\); \}/, "a changed row count rebuilds; the same count does not");

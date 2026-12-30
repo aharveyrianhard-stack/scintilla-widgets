@@ -40,7 +40,7 @@ test("W4 · the lenses are 5-minute and live: the latest 30 completed bars read 
   assert.match(draw, /const closes = bars\.map\(\(b\) => b\.c\); if \(livePrice > 0\) closes\.push\(livePrice\);/);
   assert.match(draw, /const col = day === "down" \? PALETTE\.bear : day === "up" \? PALETTE\.bull : PALETTE\.ink;/);
   assert.doesNotMatch(draw, /ellipse|ovalGeometry/, "no oval on the tape");
-  assert.match(fn(lens, "drawOne"), /if \(TAPE \|\| !QS\.get\("oval"\)\) \{[^\n]*\n\s+const q = S\.quotes\.get\(t\), live = q && q\.price > 0 \? q\.price : 0;\n\s+const geo = STYLE === "bars" \? drawBars\(ctx, W, H, bars, live, entry\.vw\) : drawTight\(ctx, W, H, bars, day, live, entry\.vw\);/, "W7: bars by default, the line on the switch (W15: with his VWAP)");
+  assert.match(fn(lens, "drawOne"), /if \(TAPE \|\| !QS\.get\("oval"\)\) \{[^\n]*\n\s+const q = S\.quotes\.get\(t\), live = q && q\.price > 0 && !dayOnly\(t\) \? q\.price : 0;\n\s+const geo = STYLE === "bars" \? drawBars\(ctx, W, H, bars, live, entry\.vw\) : drawTight\(ctx, W, H, bars, day, live, entry\.vw\);/, "W7: bars by default, the line on the switch (W15: with his VWAP)");
   assert.match(lens, /window\.__lens = \{ style: \(\) => STYLE, rows: \(\) => ROWS, rvol: [^\n]*newest:/, "the harness reads what the tape holds (W7: the style, the rows, the RVol too)");
   assert.match(lens, /\.map\(norm\)\.filter\(\(b\) => Number\.isFinite\(b\.t\) && b\.o > 0 && b\.c > 0\)\.sort\(\(a, b\) => a\.t - b\.t\);\n\s+const rows = all\.slice\(-LENS_BARS\);/   /* W15 (26 Oct): restated - the whole sorted session is kept for the VWAP, the lens draws its last LENS_BARS */, "the provider's rows come newest first: sorted oldest first, so the last row is the newest bar");
   /* the deck: the tape shorter */
@@ -62,7 +62,7 @@ test("W4 · MINE from the database (station_lists · mine), the tape opens on it
   assert.match(lens, /if \(!MINE_ON\) \{ MINE_ON = true; remember\(MINE_ON_KEY, "1"\); \}/   /* W12: an add opens MINE beside RADAR and MACRO */, "an add goes to MINE");
   assert.deepEqual(plain(L.MACRO), ["SPY", "QQQ", "ANT", "ESUSD", "NQUSD", "VIX", "PCC", "ADVDEC", "CLUSD", "US10Y", "BTCUSD", "GCUSD", "DXUSD"], "W7: SPY and QQQ (never swapped for futures), the futures beside them, VIX, put/call, advance/decline, oil, the 10-year, bitcoin, gold, the dollar; NDX not served");
   assert.equal(L.NAMES.ESUSD, "S&P FUT"); assert.equal(L.NAMES.NQUSD, "NASDAQ FUT"); assert.equal(L.NAMES.CLUSD, "OIL"); assert.equal(L.NAMES.PCC, "PUT/CALL · daily"); assert.equal(L.NAMES.ADVDEC, "ADVANCE / DECLINE");
-  assert.match(lens, /if \(NAMES\[t\]\) d\.querySelector\("\.nm"\)\.textContent = NAMES\[t\];/   /* W12: on the grid too */, "the plain name on the lens");
+  assert.match(lens, /if \(nameOf\(t\)\) d\.querySelector\("\.nm"\)\.textContent = nameOf\(t\);/   /* W12: on the grid too */, "the plain name on the lens");
 });
 
 test("W4 · the volume panel (restated for W7): the flow and the 5-minute multiple side by side, big badges, trade size and the block, the heartbeat dot by level, no clock, a 5-minute countdown that flashes at the close", () => {

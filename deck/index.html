@@ -1320,8 +1320,18 @@ async function openVideoPip(msg) {
 }   /* S5: the frame whose crosshair the wall is showing */
 /* A workflow page's wall, fresh on every show: the current TARGETS, the session's
    LEADERS, and this visit's rotating windows. */
+/* 30 Dec 2026: WHAT STANDS IN for a line the price source no longer serves (the provider client's list, learnt from /macro): oil -> USO, Nasdaq
+   futures -> QQQ, a yield -> its official daily close, drawn as a daily chart on every page. Alan's own workspaces keep the names he typed;
+   their panes say NO FEED and name the stand-in. */
+const standInRule = (name) => window.SC_PROVIDER && SC_PROVIDER.standIn ? SC_PROVIDER.standIn(name) : name;
+const dailyOnly = (name) => !!(window.SC_PROVIDER && SC_PROVIDER.isDailyOnly && SC_PROVIDER.isDailyOnly(name));
+const isNamedPage = () => !["live", "custom", "cohort", "scratch"].includes(SCENE);
+/* the list is learnt from this page's own quote read: when a name on screen has just given its place away, the page is laid out again, once */
+addEventListener("scintilla-stand-ins", () => {
+  if (isNamedPage() && !APPLYING_SCENE && CHARTS.slice(0, CHART_COUNT).some((t) => t && standInRule(t) !== t)) applyScene(SCENE);
+});
 function workflowSceneState(scene) {
-  const opts = { visit: pageVisit(scene), targets: TARGETS, at: new Date() };
+  const opts = { visit: pageVisit(scene), targets: TARGETS, at: new Date(), standIn: standInRule };
   return Object.assign(SceneModel.workflowPageState(scene, opts), { rotation: SceneModel.workflowSlotRotation(scene, opts) });
 }
 /* The everyday wall chooser is deliberately simple.  INDEX NOW retains its
@@ -1606,6 +1616,7 @@ function selectVisibleQuoteRows(rows, tickers) {
     selected.set(ticker, { ticker, price:+row.price,
       prev_close:row.prev_close == null ? null : +row.prev_close,
       updated_ts:stamped ? row.updated_ts : null });
+    if (row.basis === "OFFICIAL_DAILY_CLOSE") selected.get(ticker).close_of = row.session_et;   /* a yield's official close: the pane names its day */
   }
   return selected;
 }
@@ -4306,8 +4317,9 @@ function installSceneState(state) {
   SLOT_ROT.since = Date.now();
   LAST_CHART_VIEW = null;
   setTimeout(paintSlotMarks, 0);   /* after the panes have been pointed at the page's names */
+  const named = isNamedPage();
   const charts = (state.charts || state.tickers || []).slice(0, SLOT_MAX);
-  CHARTS.forEach((_, i) => { CHARTS[i] = CLEAN(charts[i] || ""); });
+  CHARTS.forEach((_, i) => { const t = CLEAN(charts[i] || ""); CHARTS[i] = named && t ? standInRule(t) : t; });
   const stacks = state.stacks || [], ranges = state.ranges || [];
   SLOT_STACKS.forEach((_, i) => { SLOT_STACKS[i] = String(stacks[i] || ""); });
   SLOT_RANGES.forEach((_, i) => { SLOT_RANGES[i] = RANGES.includes(ranges[i]) ? ranges[i] : ""; });
@@ -4315,7 +4327,6 @@ function installSceneState(state) {
      else (a remembered revisit, a family basket) the lens of the slot's range (SceneModel.lensForRange).
      LIVE, CUSTOM, COHORT and SCRATCH are Alan's own workspaces and carry none. */
   const bubbles = state.bubbles || [], lensOk = (v) => /^[0-9a-z]+:[0-9]{1,2}$/.test(String(v || ""));
-  const named = !["live", "custom", "cohort", "scratch"].includes(SCENE);
   SLOT_BUBBLES.forEach((_, i) => { SLOT_BUBBLES[i] = lensOk(bubbles[i]) ? String(bubbles[i]) : lensOk(state.bubble) ? String(state.bubble)
     : named ? SceneModel.lensForRange(SLOT_RANGES[i] || state.range || RANGE) : ""; });
   const bars = state.bars || [];
@@ -4339,7 +4350,7 @@ function fixedSceneState(scene, requestedCount) {
   /* SCINTILLAS carries no tickers of its own — the store fills it, like the cohort page. */
   if (scene === "scintillas") return null;
   if (scene === "indexNow") {
-    const preset = Object.assign({}, SceneModel.PRESETS.indexNow, { tickers:SceneModel.indexNowTickersFor(new Date()) });
+    const preset = Object.assign({}, SceneModel.PRESETS.indexNow, { tickers:SceneModel.servedNames(SceneModel.indexNowTickersFor(new Date()), standInRule) });
     return Object.assign({}, preset, SceneModel.basketWindow(preset.tickers, BASKET_OFFSET, requestedCount || preset.chartCount), { range:preset.range });
   }
   if (scene === "sectorFamilies" || scene === "themeFamilies") {
@@ -4354,7 +4365,7 @@ function fixedSceneState(scene, requestedCount) {
   const study = stacks ? { stacks } : {};
   if (preset && preset.exact)
     return Object.assign({}, preset, SceneModel.exactPage(preset), { range:preset.range }, study);
-  return preset ? Object.assign({}, preset, SceneModel.basketWindow(preset.tickers, BASKET_OFFSET, requestedCount || preset.chartCount), { range:preset.range }, study) : null;
+  return preset ? Object.assign({}, preset, SceneModel.basketWindow(SceneModel.servedNames(preset.tickers, standInRule), BASKET_OFFSET, requestedCount || preset.chartCount), { range:preset.range }, study) : null;
 }
 /* A named page's remembered slots (a second visit in the same session) are symbols only; the page's
    declared study stays the page's. Without this the fan - and a workbench's stack - fell off on revisit. */
@@ -4395,7 +4406,7 @@ async function primeSceneState() {
 }
 function chartCachedInBrowser(ticker, range) {
   try {
-    const env = JSON.parse(localStorage.getItem("sc_chart_" + ticker + "|" + range) || "null");
+    const env = JSON.parse(localStorage.getItem("sc_chart_" + ticker + "|" + (dailyOnly(ticker) ? "1D" : range)) || "null");
     /* the same test the pane's own cache read applies (cacheGet wants a numeric ts) */
     return typeof env?.ts === "number" && Array.isArray(env?.pts) && env.pts.length >= 2;
   } catch (_) { return false; }
@@ -5148,7 +5159,7 @@ function stepRotatingSlots() {
   if (Date.now() - SLOT_ROT.since < SceneModel.slotStepMs(ROTATE_AT)) return;
   if (SCREEN_BUSY || ROTATE_BUSY || APPLYING_SCENE) return;
   const scene = SCENE;
-  const opts = { visit: pageVisit(scene), targets: TARGETS, at: new Date() };
+  const opts = { visit: pageVisit(scene), targets: TARGETS, at: new Date(), standIn: standInRule };
   const next = SceneModel.workflowPageState(scene, opts).tickers;
   const marks = SceneModel.workflowSlotRotation(scene, opts);
   SLOT_ROT.since = Date.now();
@@ -5235,7 +5246,7 @@ function pageFrameReady(job) {
   if (h._dataState && h._dataState.history === "absent" && !(h._series && h._series.length >= 2)) return true;
   if (!(h._series && h._series.length >= 2 && h._plot)) return false;
   const range = srcRange(job.src);
-  if (range && h._range && h._range !== range) return false;
+  if (range && h._range && h._range !== range && !dailyOnly(job.ticker)) return false;
   if (DECK_QUOTES.has(job.ticker)) {
     const badge = h.querySelector(".sc-nchart__live");
     if (!badge || !/\d/.test(badge.textContent || "")) return false;
