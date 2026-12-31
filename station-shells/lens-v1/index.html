@@ -889,6 +889,8 @@ async function readBars(force) {
         }
         /* the candles are one run (the oval's long axis is the series start to end); a 5-minute series keeps no session air */
         S.bars.set(t, rows.length ? { bars: rows, vw, at: Date.now() } : { absence: "no daily bars", at: Date.now() });
+        /* 30 Dec 2026: the put/call ratio has no live quote - its newest official number stands in the tile, with its change on the day before */
+        if (DAILY_ONLY[t] && rows.length) { const z = rows[rows.length - 1], y = rows[rows.length - 2]; S.quotes.set(t, { price: z.c, pct: y ? (z.c - y.c) / y.c * 100 : null }); }
       } catch (e) { S.bars.set(t, { absence: String((e && e.message) || "not served").slice(0, 40).toLowerCase(), at: Date.now() }); }
       const d = el("set").querySelector('.lens[data-t="' + t + '"]'); if (d) drawOne(d);
     }));
